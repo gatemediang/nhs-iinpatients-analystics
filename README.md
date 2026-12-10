@@ -1,11 +1,11 @@
-# 🏥 NHS HES Inpatient Admissions Analytics — Power BI Intelligence Platform
+# NHS HES Inpatient Admissions Analytics — Power BI Intelligence Platform
 
 > **Hospital Episode Statistics (HES) · Admitted Patient Care · England · Financial Year 2024/25**
 > A complete T-SQL/Power BI data model and analytics platform built on 22.5 million NHS inpatient episodes across 590 provider organisations.
 
 ---
 Report Design Live: https://gatemediang.github.io/nhs-iinpatients-analystics/
-## 📋 Table of Contents
+## Table of Contents
 
 1. [Project Overview](#project-overview)
 2. [The Problem This Analysis Solves](#the-problem-this-analysis-solves)
@@ -19,13 +19,14 @@ Report Design Live: https://gatemediang.github.io/nhs-iinpatients-analystics/
 10. [Report Design Guide](#report-design-guide)
 11. [Data Quality Notes](#data-quality-notes)
 12. [How to Use This Model](#how-to-use-this-model)
-13. [References](#references)
+13. [Limitations](#limitations)
+14. [References](#references)
 
 ---
 
 ## Project Overview
 
-This project delivers a production-grade Power BI analytical model built on NHS England's Hospital Episode Statistics (HES) Admitted Patient Care data for the financial year 2024/25. The model provides a single trusted analytical layer covering inpatient activity, elective waiting times, health inequalities, demographic demand, clinical diagnosis patterns, and provider-level benchmarking.
+This project delivers a documented Power BI analytical model built on NHS England's Hospital Episode Statistics (HES) Admitted Patient Care data for the financial year 2024/25. The model provides a single trusted analytical layer covering inpatient activity, elective waiting times, health inequalities, demographic demand, clinical diagnosis patterns, and provider-level benchmarking.
 
 | Metric | Value |
 |--------|-------|
@@ -35,7 +36,7 @@ This project delivers a production-grade Power BI analytical model built on NHS 
 | **NHS Provider Organisations** | 590 |
 | **DAX Measures** | 54 (across 7 display folders) |
 | **Calculated Columns** | 22 (across 4 fact tables) |
-| **Model Tables** | 12 (5 fact + 7 dimension/bridge) |
+| **Model Tables** | 12 (5 fact, 2 dimension/bridge, 4 hidden reference, 1 measures table) |
 | **Relationships** | 7 |
 | **Reporting Period** | April 2024 – March 2025 |
 | **Data Source** | NHS England — NHS Digital HES |
@@ -44,20 +45,25 @@ This project delivers a production-grade Power BI analytical model built on NHS 
 
 ## The Problem This Analysis Solves
 
-The NHS faces three simultaneous crises in 2024/25. This model is built to provide the evidence base for addressing each of them.
+This model addresses three questions NHS boards and commissioners ask of inpatient activity: how long elective patients wait for admission, how emergency demand varies with deprivation, and where elective care could shift to day case.
 
-### 1. 🚨 The Elective Backlog Crisis
-72,587 patients in England are waiting more than 18 months for elective care — a direct consequence of COVID-19 disruption compounded by chronic capacity constraints. The South West Commissioning Region alone holds 31,415 of these patients (43% of the national total) despite representing only 10.6% of national FCE volume. Without granular, provider-level data that can be interrogated interactively, commissioning teams cannot identify where to target capacity investment to achieve the fastest backlog clearance.
+### 1. Elective Waits for Admission
 
-**This model solves it by:** Providing 12 wait band measures from under 1 month through 18 months+, a Backlog Severity Score, regional comparison visuals, and a What-If parameter framework for scenario modelling.
+In 2024/25, 72,587 elective admissions in England followed a wait of more than 18 months from decision to admit. This describes completed waits, not the current waiting list: the eight wait bands sum to about 6.1 million, matching elective admissions with a valid wait recorded. The live backlog is measured by RTT incomplete pathways, which this extract does not contain (see Roadmap).
 
-### 2. ⚖️ Health Inequalities — Deprivation & Ethnicity
-The most deprived 10% of England's population generate 832,523 emergency admissions per year versus 521,340 in the least deprived — a ratio of 1.60 (60% higher unplanned admission rate). They also consume 1,921,388 more bed days. This deprivation gradient is systematic, monotonic, and represents a direct failure to achieve the NHS CORE20PLUS5 health equity ambitions. Additionally, 13% of FCE records have ethnicity coded as Not Stated or Not Known, making equity analysis incomplete.
+Long waits are not spread evenly. The South West recorded 31,415 of the 72,587, but most of these come from a single provider (see Insight 1), so regional comparisons need provider-level drill-down before conclusions are drawn.
+
+**This model supports this by:** wait band measures from under 1 month to 18 months+, a Long Wait Severity Score, regional and provider comparison visuals, and a What-If parameter for modelling reductions in long waits.
+
+
+
+### 2. Health Inequalities — Deprivation & Ethnicity
+Emergency admissions rise steadily from the least to the most deprived decile: 832,523 in the most deprived 10% against 521,340 in the least deprived, a ratio of 1.60. The most deprived decile also accounts for 1,921,388 more bed days. Figures are crude counts and are not age-standardised. Additionally, 13% of FCE records have ethnicity coded as Not Stated or Not Known, making equity analysis incomplete.
 
 **This model solves it by:** Providing a full 10-decile IMD deprivation analysis, a Deprivation Emergency Ratio measure, Ethnic Group Broad calculated columns, and Ethnicity Missing Rate % as a data quality indicator.
 
-### 3. 📉 Operational Inefficiency — Day Case Rate
-England's day case rate is 38.4% (8,661,338 of 22,555,615 FCEs). The NHS target is 80%+ for suitable elective procedures. If this gap were halved, approximately 4.7 million overnight stays could be converted to day cases annually, releasing an estimated 22 million bed days — equivalent to the capacity of several district general hospitals. Without specialty-level and provider-level visibility, it is impossible to identify where day case conversion opportunities are greatest.
+### 3. Operational Inefficiency — Day Case Rate
+Day cases make up 38.4% of all FCEs in England (8,661,338 of 22,555,615). That figure includes emergency admissions and medical episodes, so it reflects case mix and cannot be compared with day surgery benchmarks, which apply only to selected elective procedures. The useful question is procedure-specific: for procedures suitable for day surgery, which providers treat a lower share of patients as day cases than their peers? Without provider-level visibility on specific procedures, those differences cannot be identified.
 
 **This model solves it by:** Providing Day Case Rate % as a core measure, enabling provider-level benchmarking, and supporting specialty-specific decomposition analysis.
 
@@ -149,17 +155,17 @@ The full SQL implementation and query patterns are documented in [T-SQL.md](T-SQ
 | `FAE_WAITLIST_SUM` | Waiting List Admissions | Patients admitted from elective waiting list | Count |
 | `FAE_PLANNED_SUM` | Planned Admissions | Pre-booked elective admissions | Count |
 | `FAE_OTHER_SUM` | Other Admissions | Admissions not classified as emergency, waiting list or planned | Count |
-| `ELECDUR_CALC_Mean` | Mean Elective Wait | Average days from referral to elective admission | Days |
-| `ELECDUR_CALC_Median` | Median Elective Wait | Median days from referral to elective admission | Days |
+| `ELECDUR_CALC_Mean` | Mean Elective Wait | Mean days from decision to admit to admission, for elective admissions during the year | Days |
+| `ELECDUR_CALC_Median` | Median Elective Wait | Median days from decision to admit to admission | Days |admission | Days |
 | `SPELDUR_CALC_Mean` | Mean Length of Spell | Average inpatient spell duration | Days |
-| `SPELDUR_CALC_Median` | Median Length of Spell | Median inpatient spell duration | Days |
-| `UNDER_1MONTH_Sum` | Waiting Under 1 Month | Patients admitted within 1 month of referral | Count |
-| `MONTHS1_2_Sum` | Waiting 1–2 Months | Patients admitted after 1–2 months | Count |
-| `MONTHS2_3_Sum` | Waiting 2–3 Months | Patients admitted after 2–3 months | Count |
-| `MONTHS3_6_Sum` | Waiting 3–6 Months | Patients admitted after 3–6 months | Count |
-| `MONTHS6_9_Sum` | Waiting 6–9 Months | Patients admitted after 6–9 months (RTT breach) | Count |
-| `MONTHS9_12_Sum` | Waiting 9–12 Months | Patients admitted after 9–12 months | Count |
-| `MONTHS12_18_Sum` | Waiting 12–18 Months | Patients admitted after 12–18 months | Count |
+| `UNDER_1MONTH_Sum` | Waited Under 1 Month | Elective admissions where the wait from decision to admit was under 1 month | Count |
+| `MONTHS1_2_Sum` | Waited 1–2 Months | Elective admissions after a 1–2 month wait from decision to admit | Count |
+| `MONTHS2_3_Sum` | Waited 2–3 Months | Elective admissions after a 2–3 month wait from decision to admit | Count |
+| `MONTHS3_6_Sum` | Waited 3–6 Months | Elective admissions after a 3–6 month wait from decision to admit | Count |
+| `MONTHS6_9_Sum` | Waited 6–9 Months | Elective admissions after a 6–9 month wait from decision to admit | Count |
+| `MONTHS9_12_Sum` | Waited 9–12 Months | Elective admissions after a 9–12 month wait from decision to admit | Count |
+| `MONTHS12_18_Sum` | Waited 12–18 Months | Elective admissions after a 12–18 month wait from decision to admit | Count |
+| `MONTHS18_ABOVE_Sum` | Waited 18+ Months | Elective admissions after a wait of more than 18 months from decision to admit | Count |
 | `MONTHS18_ABOVE_Sum` | Waiting 18 Months+ | Patients admitted after more than 18 months | Count |
 | `SES_ELECTIVE_NDC_ZEPIDUR` | SES Elective | Spell Equivalent Spells — Elective (NHS Outcomes Framework) | Count |
 | `SES_EMERGENCY_NDC_ZEPIDUR` | SES Emergency | Spell Equivalent Spells — Emergency (NHS Outcomes Framework) | Count |
@@ -210,7 +216,7 @@ The full SQL implementation and query patterns are documented in [T-SQL.md](T-SQ
 
 | Column | Data Type | Description |
 |--------|-----------|-------------|
-| `IMD Sort Order` | Integer | 1=Most Deprived → 10=Least Deprived. Critical for correct chart axis ordering |
+| `IMD Sort Order` | Integer | 1=Most Deprived → 10=Least Deprived. Required for correct chart axis ordering |
 | `Ethnic Group Broad` | Text | Maps 18 ONS ethnicity descriptions to 7 broad groups: White, Mixed, Asian, Black, Chinese, Other Ethnic Group, Unknown |
 | `Is Ethnic Minority` | Boolean | TRUE for known non-White ethnic groups |
 | `Category Full Name` | Text | Human-readable label for Category codes |
@@ -331,7 +337,7 @@ The full SQL implementation and query patterns are documented in [T-SQL.md](T-SQ
 | `Column2` | Text | NHS Provider Organisation Name |
 | `Column3–Column50` | Various | Unnamed metric columns — require reshaping in Power Query before use |
 
-> ⚠️ **Note:** This table requires unpivoting and column renaming in Power Query before it can be used in visualisations. The current model retains it in wide format.
+> **Note:** This table requires unpivoting and column renaming in Power Query before it can be used in visualisations. The current model retains it in wide format.
 
 ---
 
@@ -443,19 +449,24 @@ _NHS_Year_Lookup                                                        │
 
 Hidden Reference Tables (no relationships — used via DAX LOOKUPVALUE):
   _Specialty_Ref | _Diagnosis_Ref | _IMD_Deprivation_Bridge | _Ethnicity_Groups
+
+Other tables (no relationships):
+  hosp-epis-stat-admi-hosp-provider-2024-25-tab | _Measures
+
+Total: 12 tables (5 fact, 2 dimension/bridge, 4 hidden reference, 1 measures table)
 ```
 
 ### Relationship Summary
 
 | Name | From | To | Cardinality | Active |
 |------|------|----|-------------|--------|
-| `Calendar_to_NHSYearLookup` | `Calendar[NHS Year]` | `_NHS_Year_Lookup[NHS_Year]` | Many-to-One | ✅ Yes |
-| `pla_to_NHSYearLookup` | `pla[NHS Financial Year]` | `_NHS_Year_Lookup[NHS_Year]` | Many-to-One | ✅ Yes |
-| Auto-detected | `pla[UID]` | `proc[UID]` | One-to-One | ✅ Yes |
-| Auto-detected | `oth[UID]` | `proc[UID]` | One-to-One | ✅ Yes |
-| Auto-detected | `proc[UID]` | `diag[UID]` | One-to-One | ✅ Yes |
-| Auto-detected | `pla[UID]` | `diag[UID]` | One-to-One | ❌ Inactive |
-| Auto-detected | `oth[UID]` | `diag[UID]` | One-to-One | ❌ Inactive |
+| `Calendar_to_NHSYearLookup` | `Calendar[NHS Year]` | `_NHS_Year_Lookup[NHS_Year]` | Many-to-One | Yes |
+| `pla_to_NHSYearLookup` | `pla[NHS Financial Year]` | `_NHS_Year_Lookup[NHS_Year]` | Many-to-One | Yes |
+| Auto-detected | `pla[UID]` | `proc[UID]` | One-to-One | Yes |
+| Auto-detected | `oth[UID]` | `proc[UID]` | One-to-One | Yes |
+| Auto-detected | `proc[UID]` | `diag[UID]` | One-to-One | Yes |
+| Auto-detected | `pla[UID]` | `diag[UID]` | One-to-One | No (inactive) |
+| Auto-detected | `oth[UID]` | `diag[UID]` | One-to-One | No (inactive) |
 
 ---
 
@@ -472,7 +483,7 @@ All 54 measures live in the `_Measures` table, organised into 7 display folders.
 | `Total Bed Days` | `#,##0` | 48,360,197 | Total inpatient bed days consumed |
 | `Day Case FCEs` | `#,##0` | 8,661,338 | Day case (no overnight stay) FCEs |
 | `Ordinary Admissions` | `#,##0` | 13,894,277 | Overnight inpatient admissions |
-| `Day Case Rate %` | `0.0%` | 38.4% | Day cases as % of total FCEs. NHS target: 80%+ |
+| `Day Case Rate %` | `0.0%` | 38.4% | Day cases as % of all FCEs, including emergencies. Reflects case mix; not comparable with procedure-specific day surgery benchmarks. |
 | `Bed Days per FCE` | `0.00` | 2.14 | Average bed days per FCE — efficiency metric |
 | `Provider Count` | `#,##0` | 590 | Distinct NHS provider organisations |
 
@@ -499,8 +510,8 @@ All 54 measures live in the `_Measures` table, organised into 7 display folders.
 | `Waiting 1 to 3 Months` | `#,##0` | 1,730,742 | Admitted after 1–3 months |
 | `Waiting 3 to 6 Months` | `#,##0` | 728,786 | Admitted after 3–6 months |
 | `Waiting 6 to 12 Months` | `#,##0` | 528,533 | RTT breach zone |
-| `Waiting 12 to 18 Months` | `#,##0` | 178,489 | Critical backlog |
-| `Waiting 18 Months Plus` | `#,##0` | 72,587 | Most critical backlog indicator. Target: 0 |
+| `Waiting 12 to 18 Months` | `#,##0` | 178,489 | Admissions after a 12–18 month wait |
+| `Waiting 18 Months Plus` | `#,##0` | 72,587 | Admissions after the longest wait band. Target: 0 |
 | `Backlog 6 Months Plus` | `#,##0` | 779,609 | Composite 6m+ backlog |
 | `18 Month Plus % of Backlog` | `0.0%` | 9.3% | 18m+ as % of all 6m+ backlog |
 
@@ -524,7 +535,7 @@ All 54 measures live in the `_Measures` table, organised into 7 display folders.
 | `Most Deprived FCEs` | `#,##0` | 2,457,589 | FCEs — most deprived 10% (IMD Decile 1) |
 | `Least Deprived FCEs` | `#,##0` | 1,922,609 | FCEs — least deprived 10% (IMD Decile 10) |
 | `Deprivation Emergency Gap` | `#,##0` | 311,183 | Absolute emergency admission gap (most vs least deprived) |
-| `Deprivation Emergency Ratio` | `0.00` | 1.60 | Emergency rate ratio (most/least deprived). Target: 1.0 |
+| `Deprivation Emergency Ratio` | `0.00` | 1.60 | Emergency admissions, most ÷ least deprived decile. Figures are crude counts and are not age-standardised. |
 | `Deprivation Bed Day Gap` | `#,##0` | 1,921,388 | Bed day gap (most vs least deprived) |
 | `Most Deprived Emergency Rate %` | `0.0%` | 33.9% | Emergency rate in most deprived 10% |
 | `Ethnicity Missing Rate %` | `0.0%` | 13.0% | FCEs with unknown ethnicity — CORE20PLUS5 data quality risk |
@@ -547,7 +558,7 @@ All 54 measures live in the `_Measures` table, organised into 7 display folders.
 |---------|--------|---------------|-------------|
 | `FCEs per Bed Day` | `0.00` | 0.47 | Inverse of bed days per FCE — throughput efficiency |
 | `Emergency Admission Index` | `0.0` | 29.3 | Emergency admissions per 100 FCEs. Values >40 = high pressure |
-| `Elective Demand Ratio` | `0.00` | 2.78 | Waiting list admissions ÷ planned admissions. Values >1 = undercapacity |
+| `Waiting List to Planned Admission Ratio` | `0.00` | 2.78 | Waiting list admissions ÷ planned admissions. Describes the mix of elective admissions, not capacity |
 | `Backlog Severity Score` | `0.00` | 0.151 | Weighted composite: (18m+×3)+(12–18m×2)+(6–12m×1) ÷ total WL |
 | `SES Elective Spells` | `#,##0` | 220,081 | NHS Outcomes Framework elective spell proxy |
 | `Deprivation FCE Uplift %` | `0.0%` | 27.8% | % more FCEs in most deprived vs least deprived decile |
@@ -560,29 +571,31 @@ The following insights are drawn directly from DAX measures verified against the
 
 ---
 
-### 🚨 Insight 1 — South West is a System Failure, Not a System Pressure
+### Insight 1 — One Trust Drives 38% of England's Longest Recorded Waits
 
-The South West Commissioning Region records a mean elective wait of **125.8 days** — 90% longer than London's 66.3 days and 50% above the national mean of 83.6 days. Crucially, the South West holds **31,415 of England's 72,587 patients waiting 18+ months (43% of the entire national backlog)**, despite the region accounting for only 10.6% of national FCE volume (2,385,115 of 22,555,615 FCEs).
+Royal Devon University Healthcare NHS FT (RH8) recorded **27,640** admissions after waits of 18+ months: 38% of England's 72,587 and 88% of the South West's 31,415. Its mean decision-to-admit wait was **339 days**, against 70–140 days at other large trusts. Excluding RH8, the South West's 18+ month count falls to about 3,800, in line with other regions.
 
-> **Implication:** This is a structural capacity failure requiring targeted capital and workforce investment, not a demand management problem. The magnitude of the 18-month backlog in a single region is unprecedented and requires urgent commissioning intervention.
+> **Implication:** A single provider this far outside the distribution warrants a data quality check (for example, how decision-to-admit dates are recorded) before it is read as a regional performance problem.
 
 | Region | FCEs | Avg Wait (days) | 18m+ Backlog |
 |--------|------|-----------------|--------------|
 | Midlands | 4,458,065 | 80.9 | 9,160 |
 | NE & Yorkshire | 3,671,825 | 77.4 | 5,955 |
-| London | 3,369,800 | **66.3 ✅** | 6,025 |
+| London | 3,369,800 | **66.3** | 6,025 |
 | South East | 3,193,025 | 81.9 | 6,030 |
 | North West | 3,016,805 | 79.4 | 8,370 |
 | East of England | 2,460,895 | 87.6 | 5,620 |
-| **South West** | 2,385,115 | **125.8 🔴** | **31,415 🔴** |
+| **South West** | 2,385,115 | **125.8** | **31,415** |
+
+*Wales (ORG_CODE Q99; Welsh providers, not an English commissioning region) appears as a REGION-level row in the source data and is excluded from regional comparisons.*
 
 ---
 
-### 📊 Insight 2 — Deprivation Drives Emergency Demand with a 1.60× Multiplier
+### Insight 2 — Emergency Admissions Follow a Consistent Deprivation Gradient
 
-The most deprived 10% of England's population generate **832,523 emergency admissions** versus **521,340** in the least deprived — a Deprivation Emergency Ratio of **1.60**. They also consume **5,501,922 bed days** versus **3,580,534** in the least deprived — a gap of **1,921,388 additional bed days** (54% more). The gradient is monotonic across all 10 IMD deciles.
+Emergency admissions rise steadily from the least to the most deprived decile: **832,523** in the most deprived 10% against **521,340** in the least deprived, a Deprivation Emergency Ratio of **1.60**. The most deprived decile also accounts for **5,501,922 bed days** against **3,580,534**, a gap of **1,921,388 bed days** (54% more). Figures are crude counts and are not age-standardised.
 
-> **Implication:** Targeted public health investment in deprived communities would simultaneously reduce emergency demand and release bed capacity. This is the most powerful single lever for system-level efficiency improvement.
+> **Implication:** The gradient supports focusing admission avoidance work on more deprived populations. Age-standardised rates would be needed to separate the association with deprivation from differences in age structure.
 
 | IMD Decile | FCEs | Emergency Admissions | Bed Days |
 |------------|------|---------------------|----------|
@@ -599,15 +612,15 @@ The most deprived 10% of England's population generate **832,523 emergency admis
 
 ---
 
-### 📈 Insight 3 — Day Case Rate at Half the NHS Target Represents the Largest Efficiency Lever
+### Insight 3 — Day Case Rates Are High Where It Matters Most
 
-England's day case rate is **38.4%** (8,661,338 of 22,555,615 FCEs). The NHS target is **80%+** for suitable elective procedures — a gap of 41.6 percentage points. If half this gap were closed, approximately **4.7 million overnight episodes could be converted to day cases**, releasing an estimated **22 million bed days** annually.
+Day case rates for high-volume elective procedures are high: lens prosthesis (OPCS-4 C75, cataract surgery) **99.4%** of 677,116 FCEs; OPCS-4 H22 **97.3%** of 463,743; OPCS-4 H25 **88.1%** of 173,219. The 38.4% figure across all FCEs reflects case mix, including emergency admissions, rather than day surgery performance.
 
-> **Implication:** Day case rate improvement is the single largest available efficiency gain in the NHS. Targeting specialties with high surgical volumes and low current day case rates (Orthopaedics, Ophthalmology, General Surgery) would yield the fastest results.
+> **Implication:** Day surgery performance should be judged procedure by procedure. Comparing providers on the same procedure shows where patients who could be treated as day cases are still staying overnight.
 
 ---
 
-### 🏥 Insight 4 — Cancer and Digestive Disorders are the Joint Largest Disease Burden
+### Insight 4 — Cancer and Digestive Disorders are the Joint Largest Disease Burden
 
 **Cancer (C00–D48)** accounts for **2,517,314 FAEs** and **Digestive (K00–K93)** for **2,513,714 FAEs** — together **27.3% of all 18,468,856 national admissions**. Both chapters exceed Respiratory (1,105,324) and Circulatory (1,014,464) combined.
 
@@ -615,15 +628,15 @@ England's day case rate is **38.4%** (8,661,338 of 22,555,615 FCEs). The NHS tar
 
 ---
 
-### 🔬 Insight 5 — 40% of FCEs Have No Procedure — The Invisible Medical Burden
+### Insight 5 — 40% of FCEs Have No Procedure — The Invisible Medical Burden
 
 **9,017,535 FCEs** (40% of total) have no recorded OPCS-4 surgical procedure code. This medical admission cohort is responsible for the dramatic statistical gap between **mean LOS of 4.69 days** and **median LOS of 1 day** — the median reflects the high proportion of short-stay and day-case admissions; the mean is pulled by long-stay medical patients.
 
-> **Implication:** The beds crisis is fundamentally a medical, not a surgical, problem. General Medicine (Specialty 300) alone generates 3,265,887 FCEs and 8,643,068 bed days with 1,731,795 emergency admissions.
+> **Implication:** Bed use is concentrated in medical rather than surgical activity. General Medicine (Specialty 300) alone generates 3,265,887 FCEs and 8,643,068 bed days with 1,731,795 emergency admissions.
 
 ---
 
-### 👥 Insight 6 — Female Admissions 21% Higher but Clinically Concentrated
+### Insight 6 — Female Admissions 21% Higher but Clinically Concentrated
 
 **12,282,856 female FCEs** versus **10,125,067 male** (54.8% female). The excess is clinically concentrated in two areas: **maternity (1,317,464 O00–O99 admissions)** and the **75+ age bands** where women outnumber men due to greater longevity. Outside these cohorts, male and female admission rates are broadly similar.
 
@@ -631,23 +644,23 @@ England's day case rate is **38.4%** (8,661,338 of 22,555,615 FCEs). The NHS tar
 
 ---
 
-### ⏱ Insight 7 — Waiting List is 2.78× the Size of Planned Admissions
+### Insight 7 — Waiting List Admissions Outnumber Planned Admissions 2.78 to 1
 
-With **7,322,118 waiting list admissions** versus **2,638,492 planned admissions**, the Elective Demand Ratio is **2.78**. The system operates on reactive throughput rather than planned care delivery. The **Backlog Severity Score of 0.151** indicates the most severe waits (18m+) do not yet dominate the backlog composition — early intervention can still prevent further deterioration.
+Waiting list admissions outnumber planned admissions by 2.78 to 1 (**7,322,118** vs **2,638,492**). Planned admissions are a distinct admission type, typically patients booked for a set date for clinical reasons, so this ratio describes the mix of elective activity rather than a capacity gap.
 
-> **Implication:** Planned admissions capacity must be expanded by 178% to match current waiting list demand. Without this, the backlog will continue to grow regardless of productivity improvements.
+> **Implication:** The ratio should not be used as a capacity measure. Waiting list pressure is better described by the wait band measures here and by RTT incomplete pathways data.
 
 ---
 
-### 👴 Insight 8 — The 75+ Age Cohort is 27.5% of FCEs and Rising
+### Insight 8 — The 75+ Age Cohort is 27.5% of FCEs and Rising
 
 **6,211,987 FCEs** for patients aged 75 and over represent **27.5% of total inpatient activity**. The **75–79 age band alone accounts for 2,276,417 FCEs** — the single largest individual age cohort in the entire dataset. This cohort has significantly longer LOS than younger age groups, meaning their bed day share substantially exceeds their FCE share.
 
-> **Implication:** NHS demand forecasting models must account for accelerating elderly population growth. Geriatric Medicine (Specialty 420) capacity planning is a critical commissioning priority.
+> **Implication:** NHS demand forecasting models must account for accelerating elderly population growth. Geriatric Medicine (Specialty 420) capacity should be included in commissioning plans.
 
 ---
 
-### 📋 Insight 9 — 13% Ethnicity Data Gap is a CORE20PLUS5 Compliance Risk
+### Insight 9 — 13% Ethnicity Data Gap is a CORE20PLUS5 Compliance Risk
 
 **13.0% of FCE records** have ethnicity coded as Not Stated or Not Known — approximately **2,929,044 FCEs** (1,973,824 Not Stated + 955,220 Not Known). This directly limits the ability to measure and report on ethnic health inequalities as required under the **NHS CORE20PLUS5 framework**, which mandates action on healthcare inequalities for the most deprived 20% and five clinical areas.
 
@@ -655,7 +668,7 @@ With **7,322,118 waiting list admissions** versus **2,638,492 planned admissions
 
 ---
 
-### 🧠 Insight 10 — Mental Health Inpatient Demand is Structurally Invisible
+### Insight 10 — Mental Health Inpatient Demand is Structurally Invisible
 
 Only **135,157 FAEs (0.7% of all admissions)** are recorded under ICD-10 F00–F99 (Mental & Behavioural Disorders). NHS Mental Health Trusts and community services operate under separate data collections (MHSDS) and are largely excluded from HES acute admitted patient care data. This renders mental health inpatient demand structurally invisible in this dataset.
 
@@ -679,6 +692,7 @@ This model supports six Power BI report pages. See the full HTML analytics platf
 ### Key Filtering Rules
 
 - **Always filter `ORG_LEVEL`** in pla table visuals — mixing England, Region and Provider rows produces double-counting
+- **Exclude Wales (`ORG_CODE = "Q99"`)** from regional visuals — it is a REGION-level row for Welsh providers, not an English commissioning region
 - **Use `Is Provider Level = TRUE`** on all Provider Benchmarking page visuals
 - **Use `Is Deprivation Row = TRUE`** when displaying IMD analysis to avoid mixing ethnicity/specialty rows
 - **Use `Is Ethnicity Row = TRUE`** when displaying ethnicity analysis
@@ -690,12 +704,15 @@ This model supports six Power BI report pages. See the full HTML analytics platf
 
 | Issue | Affected Tables | Scale | Resolution |
 |-------|----------------|-------|------------|
-| NHS statistical suppression (`*`) | proc, pla, diag | 143 / ~200 / 587 rows | Replaced with BLANK in Power Query — excluded from aggregation |
+| NHS statistical suppression (`*`) | proc, pla, diag | 143 / 5,231 / 587 rows | Replaced with BLANK in Power Query — excluded from aggregation |
 | Provider table wide format | provider-tab | All 50 columns unnamed | Requires Power Query unpivot before use in visuals |
 | Ethnicity missing data | oth (ETHNICITY) | 13.0% of FCEs | Flagged via `Ethnicity Missing Rate %` measure |
 | Mental health under-count | diag, pla | Structural | MHSDS supplementary data required |
 | Single-year model | All tables | REPORTING_PERIOD = 2425 only | Calendar supports FY2019–FY2026 for future multi-year expansion |
 | UID relationship ambiguity | pla ↔ diag, oth ↔ diag | 2 inactive relationships | DAX measures filter tables directly — relationships not required for measure logic |
+| Wales row in regional data | pla (REGION level) | 1 region (ORG_CODE Q99) | Excluded from regional comparisons — Welsh providers, not an English commissioning region |
+
+Null rates are under 1% in most tables; the planning table is the exception, with 7.9% of values suppressed (*) by NHS England for small numbers.
 
 ---
 
@@ -721,6 +738,16 @@ This model supports six Power BI report pages. See the full HTML analytics platf
 - Configure RLS roles per organisational access requirements before publishing
 - Provider-level data is commercially sensitive — apply appropriate access controls
 - Schedule data refresh via Power BI Service gateway if connected to live NHS Digital feeds
+
+---
+
+## Limitations
+
+- The data is NHS England's published HES aggregate extract, not record-level data, so analysis is limited to the breakdowns NHS England publishes.
+- Elective wait measures describe completed waits (decision to admit to admission) for patients admitted during 2024/25. They do not measure the current waiting list; that requires RTT incomplete pathways data.
+- NHS England suppresses small numbers (*) for confidentiality. Suppressed values are treated as nulls, which slightly understates totals at provider level.
+- Deprivation and demographic comparisons use crude counts and are not age-standardised.
+- Provider-level outliers (e.g. RH8 in Insight 1) may reflect recording practice rather than performance and should be checked against HES data quality notes.
 
 ---
 

@@ -293,7 +293,7 @@ footer{background:var(--navy2);border-top:1px solid var(--border);padding:1.75re
     <div class="hero-kpi"><div class="kpi-value" data-count="48360197" data-fmt="compact">0</div><div class="kpi-label">Bed Days</div><div class="kpi-sub">Total inpatient consumption</div></div>
     <div class="hero-kpi"><div class="kpi-value amber" data-count="83.6" data-fmt="dec1">0</div><div class="kpi-label">Avg Wait Days</div><div class="kpi-sub">SW outlier: 125.8 days</div></div>
     <div class="hero-kpi"><div class="kpi-value cyan" data-count="590" data-fmt="num">0</div><div class="kpi-label">Providers</div><div class="kpi-sub">NHS organisations</div></div>
-    <div class="hero-kpi"><div class="kpi-value red" data-count="1.60" data-fmt="dec2">0</div><div class="kpi-label">Deprivation Ratio</div><div class="kpi-sub">Emergency rate inequality</div></div>
+    <div class="hero-kpi"><div class="kpi-value red" data-count="1.60" data-fmt="dec2">0</div><div class="kpi-label">Deprivation Ratio</div><div class="kpi-sub">Crude counts, not age-standardised</div></div>
   </div>
 </div>
 
@@ -331,7 +331,7 @@ footer{background:var(--navy2);border-top:1px solid var(--border);padding:1.75re
   <div class="grid-2 reveal" style="margin-bottom:2rem">
     <div class="chart-card">
       <div class="chart-title">Model Architecture — Table Row Counts</div>
-      <div class="chart-sub">Total 971,151 rows across 5 fact tables</div>
+      <div class="chart-sub">Total 972,151 rows across 5 fact tables</div>
       <div class="chart-wrap" style="height:260px"><canvas id="chartModelTables"></canvas></div>
     </div>
     <div class="chart-card">
@@ -367,7 +367,11 @@ footer{background:var(--navy2);border-top:1px solid var(--border);padding:1.75re
 
       <div class="brd-section" id="brd-context">
         <div class="brd-title">Business Context & Objectives</div>
-        <p class="brd-text">The NHS faces three concurrent pressures: 72,587 patients waiting 18+ months; a deprivation-driven emergency gap of 311,183 additional admissions; and a day case rate of 38.4% against a target of 80%+.</p>
+        <p class="brd-text">In 2024/25, 72,587 elective admissions followed a wait of more than 18 months from
+decision to admit. This describes completed waits, not the current waiting list:
+the wait bands sum to about 6.1 million, matching elective admissions with a valid
+wait recorded. The live backlog is measured by RTT incomplete pathways, which this
+extract does not contain.</p>
         <table class="brd-table">
           <thead><tr><th>Ref</th><th>Strategic Objective</th></tr></thead>
           <tbody>
@@ -418,6 +422,7 @@ footer{background:var(--navy2);border-top:1px solid var(--border);padding:1.75re
             <tr><td>Dimension</td><td>Calendar</td><td>2,557 rows · Apr 2019–Mar 2026 · Marked as Date Table</td></tr>
             <tr><td>Bridge</td><td>_NHS_Year_Lookup</td><td>7 rows · Unique NHS Year key · Bridges Calendar → pla</td></tr>
             <tr><td>Hidden Ref ×4</td><td>_Specialty_Ref / _Diagnosis_Ref / _IMD_Bridge / _Ethnicity_Groups</td><td>Reference lookup tables — hidden in Model view</td></tr>
+            <tr><td>Measures</td><td>_Measures</td><td>Container for the 54 DAX measures · no data rows</td></tr>
           </tbody>
         </table>
       </div>
@@ -474,12 +479,12 @@ footer{background:var(--navy2);border-top:1px solid var(--border);padding:1.75re
   <div class="grid-2 reveal" style="margin-bottom:1.5rem">
     <div class="chart-card">
       <div class="chart-title">Regional Wait Times Comparison</div>
-      <div class="chart-sub">Mean elective wait in days — South West crisis visible</div>
+      <div class="chart-sub">Mean elective wait in days · 7 English commissioning regions (Wales excluded)</div>
       <div class="chart-wrap" style="height:280px"><canvas id="chartRegionalWait"></canvas></div>
     </div>
     <div class="chart-card">
       <div class="chart-title">Deprivation Gradient — Emergency Rate by IMD Decile</div>
-      <div class="chart-sub">Emergency admissions per decile (most → least deprived)</div>
+      <div class="chart-sub">Emergency admissions per decile (most → least deprived) · crude counts, not age-standardised</div>
       <div class="chart-wrap" style="height:280px"><canvas id="chartDeprivationGradient"></canvas></div>
     </div>
   </div>
@@ -505,16 +510,16 @@ footer{background:var(--navy2);border-top:1px solid var(--border);padding:1.75re
 
   <!-- INSIGHT CARDS -->
   <div class="insights-grid reveal">
-    <div class="insight-card"><div class="ins-num">01</div><div class="ins-icon ic-d">🚨</div><div class="ins-title">South West is a System Failure, Not a Pressure</div><div class="ins-body">The South West holds 31,415 of England's 72,587 patients waiting 18+ months — 43% of the national backlog concentrated in a region with only 10.6% of FCE volume. Mean wait of 125.8 days is 90% longer than London's 66.3 days.</div><div class="ins-stat ss-r">⚠ SW Wait: 125.8d vs England avg: 83.6d</div></div>
-    <div class="insight-card"><div class="ins-num">02</div><div class="ins-icon ic-d">📊</div><div class="ins-title">Deprivation is the Strongest Emergency Predictor</div><div class="ins-body">Most deprived 10% generate 832,523 emergency admissions vs 521,340 in least deprived — a ratio of 1.60. They also consume 1,921,388 more bed days. Deprived patients admitted more and stay longer, compounding bed pressure by 54%.</div><div class="ins-stat ss-r">Ratio 1.60 | Gap: 311,183 admissions | 54% more bed days</div></div>
-    <div class="insight-card"><div class="ins-num">03</div><div class="ins-icon ic-w">📈</div><div class="ins-title">Day Case Rate at Half NHS Target — Largest Efficiency Lever</div><div class="ins-body">England's day case rate is 38.4% vs the NHS 80%+ target. Closing half the gap would convert ~4.7M overnight episodes to day cases, releasing an estimated 22M bed days — equivalent to several district general hospitals.</div><div class="ins-stat ss-a">Current: 38.4% | Target: 80%+ | Gap: 41.6 pp</div></div>
-    <div class="insight-card"><div class="ins-num">04</div><div class="ins-icon ic-i">🏥</div><div class="ins-title">Cancer & Digestive: Joint Largest Disease Burden</div><div class="ins-body">Cancer (C00–D48) accounts for 2,517,314 FAEs and digestive (K00–K93) for 2,513,714 — together 27.3% of all admissions. Both exceed respiratory + circulatory combined. Direct theatre and bed capacity planning implications.</div><div class="ins-stat ss-c">Cancer: 2.52M | Digestive: 2.51M | Combined: 27.3%</div></div>
-    <div class="insight-card"><div class="ins-num">05</div><div class="ins-icon ic-w">🔬</div><div class="ins-title">40% of FCEs Have No Procedure — The Invisible Burden</div><div class="ins-body">9,017,535 FCEs carry no surgical procedure code. This medical admission cohort drives the dramatic gap between mean LOS (4.69 days) and median LOS (1 day) — these patients disproportionately occupy acute beds.</div><div class="ins-stat ss-a">No Procedure FCEs: 9.02M (40%) | Mean LOS: 4.69d vs Median: 1d</div></div>
-    <div class="insight-card"><div class="ins-num">06</div><div class="ins-icon ic-i">👥</div><div class="ins-title">Female Admissions 21% Higher — Clinically Concentrated</div><div class="ins-body">12,282,856 female FCEs vs 10,125,067 male (54.8% female). The entire excess concentrates in maternity (1,317,464 O00–O99) and the 75+ age bands where women outnumber men due to greater longevity.</div><div class="ins-stat ss-c">Female: 12.28M | Male: 10.13M | Maternity: 1.32M</div></div>
-    <div class="insight-card"><div class="ins-num">07</div><div class="ins-icon ic-d">⏱</div><div class="ins-title">Waiting List 2.78× Planned Admissions — Structural Undercapacity</div><div class="ins-body">7,322,118 waiting list admissions against 2,638,492 planned — Elective Demand Ratio of 2.78. The system runs on reactive throughput. Backlog Severity Score of 0.151 means early intervention is still viable.</div><div class="ins-stat ss-r">Demand Ratio: 2.78 | WL: 7.32M vs Planned: 2.64M</div></div>
-    <div class="insight-card"><div class="ins-num">08</div><div class="ins-icon ic-w">👴</div><div class="ins-title">Elderly 75+ = 27.5% of FCEs, Higher Share of Bed Days</div><div class="ins-body">6,211,987 FCEs for patients aged 75+ (27.5% of total). This cohort has significantly longer LOS than younger groups — their bed day share substantially exceeds their FCE share. The 75–79 band alone is the single largest age cohort.</div><div class="ins-stat ss-a">Elderly FCEs: 6.21M (27.5%) | Peak: 75–79 at 2.28M</div></div>
-    <div class="insight-card"><div class="ins-num">09</div><div class="ins-icon ic-d">📋</div><div class="ins-title">13% Ethnicity Gap — CORE20PLUS5 Compliance Risk</div><div class="ins-body">13.0% of FCE records have ethnicity coded as Not Stated or Not Known (~2.93M FCEs). This directly limits the ability to measure ethnic health inequalities required under the NHS CORE20PLUS5 framework.</div><div class="ins-stat ss-r">Missing Ethnicity: 13.0% (~2.93M FCEs)</div></div>
-    <div class="insight-card"><div class="ins-num">10</div><div class="ins-icon ic-i">🧠</div><div class="ins-title">Mental Health Inpatient Demand Under-Represented</div><div class="ins-body">135,157 FAEs under F00–F99 (Mental & Behavioural Disorders) — just 0.7% of all admissions. NHS Mental Health Trusts are largely outside HES acute data. MHSDS supplementary data required for complete system analysis.</div><div class="ins-stat ss-c">Mental Health FAEs: 135,157 (0.7%) | MHSDS needed</div></div>
+    <div class="insight-card"><div class="ins-num">01</div><div class="ins-icon ic-d">!</div><div class="ins-title">One Trust Drives 38% of England's Longest Recorded Waits</div><div class="ins-body">Royal Devon University Healthcare NHS FT (RH8) recorded 27,640 of England's 72,587 admissions after an 18+ month wait from decision to admit, 88% of the South West's 31,415. Its mean wait was 339 days. Excluding RH8, the South West's mean falls from 125.8 to about 80 days, in line with other regions. An outlier this large warrants a data quality check before it is read as a performance problem.</div><div class="ins-stat ss-r">RH8 mean wait: 339d · SW excl. RH8: ~80d</div></div>
+    <div class="insight-card"><div class="ins-num">02</div><div class="ins-icon ic-d">!</div><div class="ins-title">Emergency Admissions Follow a Consistent Deprivation Gradient</div><div class="ins-body">Emergency admissions rise steadily from the least to the most deprived decile: 832,523 in the most deprived 10% vs 521,340 in the least deprived, a ratio of 1.60. The most deprived decile also accounts for 1,921,388 more bed days (54% more). Figures are crude counts and are not age-standardised.</div><div class="ins-stat ss-r">Ratio 1.60 | Gap: 311,183 admissions | 54% more bed days</div></div>
+    <div class="insight-card"><div class="ins-num">03</div><div class="ins-icon ic-w">!</div><div class="ins-title">Day Case Rates Are High Where It Matters Most</div><div class="ins-body">Day case rates for high-volume elective procedures are high: lens prosthesis (OPCS-4 C75, cataract surgery) 99.4% of 677,116 FCEs; OPCS-4 H22 97.3% of 463,743; OPCS-4 H25 88.1% of 173,219. The 38.4% figure across all FCEs reflects case mix, including emergency admissions, rather than day surgery performance.</div><div class="ins-stat ss-a">C75: 99.4% · H22: 97.3% · H25: 88.1%</div></div>
+    <div class="insight-card"><div class="ins-num">04</div><div class="ins-icon ic-i">i</div><div class="ins-title">Cancer & Digestive: Joint Largest Disease Burden</div><div class="ins-body">Cancer (C00–D48) accounts for 2,517,314 FAEs and digestive (K00–K93) for 2,513,714 — together 27.3% of all admissions. Both exceed respiratory + circulatory combined. Direct theatre and bed capacity planning implications.</div><div class="ins-stat ss-c">Cancer: 2.52M | Digestive: 2.51M | Combined: 27.3%</div></div>
+    <div class="insight-card"><div class="ins-num">05</div><div class="ins-icon ic-w">!</div><div class="ins-title">40% of FCEs Have No Procedure — The Invisible Burden</div><div class="ins-body">9,017,535 FCEs carry no surgical procedure code. This medical admission cohort drives the dramatic gap between mean LOS (4.69 days) and median LOS (1 day) — these patients disproportionately occupy acute beds.</div><div class="ins-stat ss-a">No Procedure FCEs: 9.02M (40%) | Mean LOS: 4.69d vs Median: 1d</div></div>
+    <div class="insight-card"><div class="ins-num">06</div><div class="ins-icon ic-i">i</div><div class="ins-title">Female Admissions 21% Higher — Clinically Concentrated</div><div class="ins-body">12,282,856 female FCEs vs 10,125,067 male (54.8% female). The entire excess concentrates in maternity (1,317,464 O00–O99) and the 75+ age bands where women outnumber men due to greater longevity.</div><div class="ins-stat ss-c">Female: 12.28M | Male: 10.13M | Maternity: 1.32M</div></div>
+    <div class="insight-card"><div class="ins-num">07</div><div class="ins-icon ic-d">!</div><div class="ins-title">Waiting List Admissions Outnumber Planned Admissions 2.78 to 1</div><div class="ins-body">Waiting list admissions outnumber planned admissions by 2.78 to 1 (7,322,118 vs 2,638,492). Planned admissions are a distinct admission type, typically patients booked for a set date for clinical reasons, so this ratio describes the mix of elective activity rather than a capacity gap.</div><div class="ins-stat ss-r">Waiting list: 7.32M · Planned: 2.64M · Ratio: 2.78</div></div>
+    <div class="insight-card"><div class="ins-num">08</div><div class="ins-icon ic-w">!</div><div class="ins-title">Elderly 75+ = 27.5% of FCEs, Higher Share of Bed Days</div><div class="ins-body">6,211,987 FCEs for patients aged 75+ (27.5% of total). This cohort has significantly longer LOS than younger groups — their bed day share substantially exceeds their FCE share. The 75–79 band alone is the single largest age cohort.</div><div class="ins-stat ss-a">Elderly FCEs: 6.21M (27.5%) | Peak: 75–79 at 2.28M</div></div>
+    <div class="insight-card"><div class="ins-num">09</div><div class="ins-icon ic-d">!</div><div class="ins-title">13% Ethnicity Gap — CORE20PLUS5 Compliance Risk</div><div class="ins-body">13.0% of FCE records have ethnicity coded as Not Stated or Not Known (~2.93M FCEs). This directly limits the ability to measure ethnic health inequalities required under the NHS CORE20PLUS5 framework.</div><div class="ins-stat ss-r">Missing Ethnicity: 13.0% (~2.93M FCEs)</div></div>
+    <div class="insight-card"><div class="ins-num">10</div><div class="ins-icon ic-i">i</div><div class="ins-title">Mental Health Inpatient Demand Under-Represented</div><div class="ins-body">135,157 FAEs under F00–F99 (Mental & Behavioural Disorders) — just 0.7% of all admissions. NHS Mental Health Trusts are largely outside HES acute data. MHSDS supplementary data required for complete system analysis.</div><div class="ins-stat ss-c">Mental Health FAEs: 135,157 (0.7%) | MHSDS needed</div></div>
   </div>
 </div>
 </section>
@@ -525,14 +530,14 @@ footer{background:var(--navy2);border-top:1px solid var(--border);padding:1.75re
   <div class="section-header reveal">
     <div class="section-eyebrow">Task 9</div>
     <h2 class="section-title">Data Profiling Analysis</h2>
-    <p class="section-desc">Complete statistical profiling of 971,151 rows across 5 fact tables. NHS suppression (*) resolved. All data quality flags documented with live model verification.</p>
+    <p class="section-desc">Complete statistical profiling of 972,151 rows across 5 fact tables. Null rates are under 1% in most tables; the planning table is the exception, with 7.9% of values suppressed (*) by NHS England for small numbers. All data quality flags documented with live model verification.</p>
   </div>
 
   <!-- PROFILING CHARTS -->
   <div class="grid-2 reveal" style="margin-bottom:1.5rem">
     <div class="chart-card">
       <div class="chart-title">Deprivation Gradient — FCE & Bed Day Burden by IMD Decile</div>
-      <div class="chart-sub">Most deprived → least deprived (left to right) · Both metrics show clear gradient</div>
+      <div class="chart-sub">Most deprived → least deprived (left to right) · Crude counts, not age-standardised</div>
       <div class="chart-wrap" style="height:300px"><canvas id="chartDeprivationFull"></canvas></div>
     </div>
     <div class="chart-card">
@@ -572,44 +577,44 @@ footer{background:var(--navy2);border-top:1px solid var(--border);padding:1.75re
       <div class="profile-card reveal"><div class="profile-card-title">pla — Planning</div>
         <div class="profile-row"><span class="profile-key">Rows</span><span class="profile-val">66,323</span></div>
         <div class="profile-row"><span class="profile-key">Total columns</span><span class="profile-val">17 (10+7 calc)</span></div>
-        <div class="profile-row"><span class="profile-key">Suppressed fixed</span><span class="profile-val pv-warn">~200 → null</span></div>
-        <div class="profile-row"><span class="profile-key">Null rate</span><span class="profile-val pv-good">&lt;1%</span></div>
-        <div class="profile-row"><span class="profile-key">Status</span><span class="profile-val pv-good">✓ Clean</span></div>
+        <div class="profile-row"><span class="profile-key">Suppressed fixed</span><span class="profile-val pv-warn">5,231 → null</span></div>
+        <div class="profile-row"><span class="profile-key">Null rate</span><span class="profile-val pv-warn">7.9%</span></div>
+        <div class="profile-row"><span class="profile-key">Status</span><span class="profile-val pv-good">Clean</span></div>
       </div>
       <div class="profile-card reveal rd1"><div class="profile-card-title">proc — Procedures</div>
         <div class="profile-row"><span class="profile-key">Rows</span><span class="profile-val">369,250</span></div>
         <div class="profile-row"><span class="profile-key">Total columns</span><span class="profile-val">8 (5+3 calc)</span></div>
         <div class="profile-row"><span class="profile-key">Suppressed fixed</span><span class="profile-val pv-warn">143 → null</span></div>
         <div class="profile-row"><span class="profile-key">Null rate</span><span class="profile-val pv-good">0.04%</span></div>
-        <div class="profile-row"><span class="profile-key">Status</span><span class="profile-val pv-good">✓ Clean</span></div>
+        <div class="profile-row"><span class="profile-key">Status</span><span class="profile-val pv-good">Clean</span></div>
       </div>
       <div class="profile-card reveal rd2"><div class="profile-card-title">diag — Diagnoses</div>
         <div class="profile-row"><span class="profile-key">Rows</span><span class="profile-val">508,002</span></div>
         <div class="profile-row"><span class="profile-key">Total columns</span><span class="profile-val">10 (5+5 calc)</span></div>
         <div class="profile-row"><span class="profile-key">Suppressed fixed</span><span class="profile-val pv-warn">587 → null</span></div>
         <div class="profile-row"><span class="profile-key">Null rate</span><span class="profile-val pv-good">0.12%</span></div>
-        <div class="profile-row"><span class="profile-key">Status</span><span class="profile-val pv-good">✓ Clean</span></div>
+        <div class="profile-row"><span class="profile-key">Status</span><span class="profile-val pv-good">Clean</span></div>
       </div>
       <div class="profile-card reveal"><div class="profile-card-title">oth — Other</div>
         <div class="profile-row"><span class="profile-key">Rows</span><span class="profile-val">27,969</span></div>
         <div class="profile-row"><span class="profile-key">Total columns</span><span class="profile-val">12 (5+7 calc)</span></div>
         <div class="profile-row"><span class="profile-key">Suppressed</span><span class="profile-val pv-good">None</span></div>
         <div class="profile-row"><span class="profile-key">Null rate</span><span class="profile-val pv-good">0%</span></div>
-        <div class="profile-row"><span class="profile-key">Status</span><span class="profile-val pv-good">✓ Clean</span></div>
+        <div class="profile-row"><span class="profile-key">Status</span><span class="profile-val pv-good">Clean</span></div>
       </div>
       <div class="profile-card reveal rd1"><div class="profile-card-title">provider-tab</div>
         <div class="profile-row"><span class="profile-key">Rows</span><span class="profile-val">607</span></div>
         <div class="profile-row"><span class="profile-key">Columns</span><span class="profile-val">50 (Column1–50)</span></div>
         <div class="profile-row"><span class="profile-key">Suppressed (*)</span><span class="profile-val pv-warn">~15% of cells</span></div>
         <div class="profile-row"><span class="profile-key">Headers</span><span class="profile-val pv-warn">Not normalised</span></div>
-        <div class="profile-row"><span class="profile-key">Status</span><span class="profile-val pv-warn">⚠ Needs reshape</span></div>
+        <div class="profile-row"><span class="profile-key">Status</span><span class="profile-val pv-warn">Needs reshape</span></div>
       </div>
       <div class="profile-card reveal rd2"><div class="profile-card-title">Calendar & Bridge</div>
         <div class="profile-row"><span class="profile-key">Calendar rows</span><span class="profile-val">2,557</span></div>
         <div class="profile-row"><span class="profile-key">Calendar columns</span><span class="profile-val">18</span></div>
         <div class="profile-row"><span class="profile-key">NHS Year Lookup</span><span class="profile-val">7 unique rows</span></div>
-        <div class="profile-row"><span class="profile-key">Marked as Date Table</span><span class="profile-val pv-good">✓ Yes</span></div>
-        <div class="profile-row"><span class="profile-key">Status</span><span class="profile-val pv-good">✓ Complete</span></div>
+        <div class="profile-row"><span class="profile-key">Marked as Date Table</span><span class="profile-val pv-good">Yes</span></div>
+        <div class="profile-row"><span class="profile-key">Status</span><span class="profile-val pv-good">Complete</span></div>
       </div>
     </div>
   </div>
@@ -675,10 +680,11 @@ footer{background:var(--navy2);border-top:1px solid var(--border);padding:1.75re
           <tr><td class="rn">South East</td><td>3,193,025</td><td>81.9</td><td>989,225</td><td>6,030</td><td>—</td></tr>
           <tr><td class="rn">North West</td><td>3,016,805</td><td>79.4</td><td>888,975</td><td>8,370</td><td>—</td></tr>
           <tr><td class="rn">East of England</td><td>2,460,895</td><td>87.6</td><td>710,715</td><td>5,620</td><td>4,708,587</td></tr>
-          <tr class="alert-row"><td class="rn">⚠ South West</td><td>2,385,115</td><td style="color:#fca5a5;font-weight:600">125.8</td><td>735,855</td><td style="color:#fca5a5;font-weight:600">31,415</td><td>—</td></tr>
+          <tr class="alert-row"><td class="rn">South West</td><td>2,385,115</td><td style="color:#fca5a5;font-weight:600">125.8</td><td>735,855</td><td style="color:#fca5a5;font-weight:600">31,415</td><td>—</td></tr>
         </tbody>
       </table>
     </div>
+    <p class="chart-sub" style="margin-top:.6rem">Wales (ORG_CODE Q99; Welsh providers, not an English commissioning region) appears as a REGION-level row in the source data and is excluded from regional comparisons.</p>
   </div>
 
 </div>
@@ -702,7 +708,7 @@ footer{background:var(--navy2);border-top:1px solid var(--border);padding:1.75re
     </div>
     <div class="chart-card">
       <div class="chart-title">Report 4 Preview — Backlog Wait Band Stack by Region</div>
-      <div class="chart-sub">100% stacked — South West 18m+ share is stark</div>
+      <div class="chart-sub">100% stacked — share of admissions in each wait band</div>
       <div class="chart-wrap" style="height:280px"><canvas id="chartBacklogStack"></canvas></div>
     </div>
   </div>
@@ -715,7 +721,7 @@ footer{background:var(--navy2);border-top:1px solid var(--border);padding:1.75re
     </div>
     <div class="chart-card">
       <div class="chart-title">Report 3 Preview — Deprivation Equity: FCE vs Bed Day Gap</div>
-      <div class="chart-sub">Most vs least deprived 10% across 3 key metrics</div>
+      <div class="chart-sub">Most vs least deprived 10% across 3 key metrics · crude counts, not age-standardised</div>
       <div class="chart-wrap" style="height:280px"><canvas id="chartEquityGap"></canvas></div>
     </div>
   </div>
@@ -748,7 +754,7 @@ footer{background:var(--navy2);border-top:1px solid var(--border);padding:1.75re
           <li>Detail table: all wait bands by region (Under 1m → 18m+)</li>
         </ul>
         <div class="rc-measures"><div class="rc-measures-label">Key Measures</div><div class="m-tags"><span class="m-tag">Avg Elective Wait Days</span><span class="m-tag">Emergency Admissions</span><span class="m-tag">Waiting 18 Months Plus</span><span class="m-tag">Backlog 6 Months Plus</span></div></div>
-        <div class="rc-alert"><strong>Filter:</strong> pla[ORG_LEVEL] = "REGION" and pla[MEASURE_TYPE] = "Summary" — prevents national totals from contaminating regional comparisons.</div>
+        <div class="rc-alert"><strong>Filter:</strong> pla[ORG_LEVEL] = "REGION" and pla[MEASURE_TYPE] = "Summary" and pla[ORG_CODE] &lt;&gt; "Q99" — prevents national totals contaminating regional comparisons and excludes Wales, which is not an English commissioning region.</div>
       </div>
     </div>
 
@@ -759,12 +765,12 @@ footer{background:var(--navy2);border-top:1px solid var(--border);padding:1.75re
         <ul class="rc-visuals">
           <li>10-bar chart ordered by IMD Sort Order — colour gradient dark red to NHS blue</li>
           <li>Toggle: Emergency Admissions / Bed Days / FCE count by IMD decile</li>
-          <li>KPI card: Deprivation Emergency Ratio (1.60) with narrative</li>
+          <li>KPI card: Deprivation Emergency Ratio (1.60) with a note that figures are crude counts, not age-standardised</li>
           <li>Ethnicity FCE breakdown using oth[Ethnic Group Broad] calculated column</li>
           <li>Warning card: Ethnicity Missing Rate % (13.0%) flagged prominently</li>
         </ul>
         <div class="rc-measures"><div class="rc-measures-label">Key Measures</div><div class="m-tags"><span class="m-tag">Deprivation Emergency Ratio</span><span class="m-tag">Deprivation Emergency Gap</span><span class="m-tag">Deprivation Bed Day Gap</span><span class="m-tag">Ethnicity Missing Rate %</span><span class="m-tag">Deprivation FCE Uplift %</span></div></div>
-        <div class="rc-alert"><strong>Key message:</strong> Every IMD decile step adds ~60,000 FCEs and ~200,000 bed days. This gradient IS the equity gap.</div>
+        <div class="rc-alert"><strong>Key message:</strong> Emergency admissions rise steadily from the least to the most deprived decile (521,340 to 832,523). Figures are crude counts and are not age-standardised.</div>
       </div>
     </div>
 
@@ -773,12 +779,12 @@ footer{background:var(--navy2);border-top:1px solid var(--border);padding:1.75re
       <div class="rc-body">
         <div class="rc-purpose">Monitor the elective waiting list and recovery trajectory. 100% stacked bar chart by region with all wait bands. What-If parameter for scenario modelling.</div>
         <ul class="rc-visuals">
-          <li>100% stacked bar: 7 wait bands by region — South West 18m+ slice dramatically visible</li>
+          <li>100% stacked bar: 7 wait bands by region — South West 18m+ share shown against other regions</li>
           <li>Table: 7 regions ranked by Waiting 18m+ with conditional red formatting</li>
           <li>What-If parameter: "If capacity increases by X%" → clearance projection</li>
           <li>5 KPI cards: 18m+, Backlog 6m+, 18m+ % of Backlog, Severity Score, Avg Wait</li>
         </ul>
-        <div class="rc-measures"><div class="rc-measures-label">Key Measures</div><div class="m-tags"><span class="m-tag">Waiting 18 Months Plus</span><span class="m-tag">Backlog 6 Months Plus</span><span class="m-tag">18 Month Plus % of Backlog</span><span class="m-tag">Backlog Severity Score</span><span class="m-tag">Elective Demand Ratio</span></div></div>
+        <div class="rc-measures"><div class="rc-measures-label">Key Measures</div><div class="m-tags"><span class="m-tag">Waiting 18 Months Plus</span><span class="m-tag">Backlog 6 Months Plus</span><span class="m-tag">18 Month Plus % of Backlog</span><span class="m-tag">Backlog Severity Score</span><span class="m-tag">Waiting List to Planned Admission Ratio</span></div></div>
         <div class="rc-alert"><strong>DAX What-If:</strong> [Waiting 18 Months Plus] / (1 + WhatIfParam/100) — residual backlog under capacity increase scenarios.</div>
       </div>
     </div>
@@ -823,12 +829,12 @@ footer{background:var(--navy2);border-top:1px solid var(--border);padding:1.75re
     <p class="section-desc">Standards that apply across all six reports for consistency, accessibility and clinical accuracy.</p>
   </div>
   <div class="principles-grid reveal">
-    <div class="principle"><div class="principle-icon">🎨</div><div><div class="principle-title">Colour Standards</div><div class="principle-text">NHS Blue (#005EB8) for volume · Amber (#FFC000) for efficiency · Red (#DA291C) for breaches. Colour-blind safe palettes on equity pages.</div></div></div>
-    <div class="principle"><div class="principle-icon">📅</div><div><div class="principle-title">Calendar Slicer</div><div class="principle-text">Use Calendar[NHS Year] on every page — establishes the pattern for multi-year data even with single-year current data.</div></div></div>
-    <div class="principle"><div class="principle-icon">🔍</div><div><div class="principle-title">Measure Category Slicer</div><div class="principle-text">Use pla[Measure Category] calculated column as a slicer to filter data by analytical domain without needing raw MEASURE codes.</div></div></div>
-    <div class="principle"><div class="principle-icon">⚠️</div><div><div class="principle-title">Data Quality Footnote</div><div class="principle-text">Every page: "Ethnicity: 13.0% unknown. NHS suppressed values (*) excluded from all calculations."</div></div></div>
-    <div class="principle"><div class="principle-icon">🔒</div><div><div class="principle-title">RLS Before Publishing</div><div class="principle-text">Row-level security must be configured per organisational access requirements before publishing to Power BI Service.</div></div></div>
-    <div class="principle"><div class="principle-icon">♿</div><div><div class="principle-title">Accessibility</div><div class="principle-text">Alt text on all visuals. Tab order set logically. WCAG 2.1 AA contrast ratios. Screen reader tested before publication.</div></div></div>
+    <div class="principle"><div class="principle-icon"></div><div><div class="principle-title">Colour Standards</div><div class="principle-text">NHS Blue (#005EB8) for volume · Amber (#FFC000) for efficiency · Red (#DA291C) for breaches. Colour-blind safe palettes on equity pages.</div></div></div>
+    <div class="principle"><div class="principle-icon"></div><div><div class="principle-title">Calendar Slicer</div><div class="principle-text">Use Calendar[NHS Year] on every page — establishes the pattern for multi-year data even with single-year current data.</div></div></div>
+    <div class="principle"><div class="principle-icon"></div><div><div class="principle-title">Measure Category Slicer</div><div class="principle-text">Use pla[Measure Category] calculated column as a slicer to filter data by analytical domain without needing raw MEASURE codes.</div></div></div>
+    <div class="principle"><div class="principle-icon">!</div><div><div class="principle-title">Data Quality Footnote</div><div class="principle-text">Every page: "Ethnicity: 13.0% unknown. NHS suppressed values (*) excluded from all calculations."</div></div></div>
+    <div class="principle"><div class="principle-icon"></div><div><div class="principle-title">RLS Before Publishing</div><div class="principle-text">Row-level security must be configured per organisational access requirements before publishing to Power BI Service.</div></div></div>
+    <div class="principle"><div class="principle-icon"></div><div><div class="principle-title">Accessibility</div><div class="principle-text">Alt text on all visuals. Tab order set logically. WCAG 2.1 AA contrast ratios. Screen reader tested before publication.</div></div></div>
   </div>
 
 </div>
@@ -1225,16 +1231,16 @@ makeChart('chartCompleteness', {
 makeChart('chartKPITargets', {
   type: 'bar',
   data: {
-    labels: ['Day Case Rate %', 'Emergency Rate %', 'Avg Wait Days', 'Elective Demand Ratio'],
+    labels: ['Emergency Rate %', 'Avg Wait Days'],
     datasets: [
       {
         label: 'Actual',
-        data: [38.4, 35.8, 83.6, 278],
+        data: [35.8, 83.6],
         backgroundColor: '#00d4ff99', borderColor: C.cyan, borderWidth: 1.5, borderRadius: 2
       },
       {
         label: 'NHS Target',
-        data: [80, 30, 63, 100],
+        data: [30, 63],
         backgroundColor: '#10b98155', borderColor: '#10b981', borderWidth: 1.5, borderRadius: 2
       }
     ]
