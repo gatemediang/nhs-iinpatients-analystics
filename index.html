@@ -287,7 +287,7 @@ footer{background:var(--navy2);border-top:1px solid var(--border);padding:1.75re
   </div>
   <div class="hero-kpis reveal rd2">
     <div class="hero-kpi"><div class="kpi-value cyan" data-count="22555615" data-fmt="compact">0</div><div class="kpi-label">Total FCEs</div><div class="kpi-sub">Finished Consultant Episodes</div></div>
-    <div class="hero-kpi"><div class="kpi-value amber" data-count="72587" data-fmt="num">0</div><div class="kpi-label">18m+ Backlog</div><div class="kpi-sub">Patients waiting longest</div></div>
+    <div class="hero-kpi"><div class="kpi-value amber" data-count="72587" data-fmt="num">0</div><div class="kpi-label">18m+ Waits</div><div class="kpi-sub">Admissions after 18+ month wait</div></div>
     <div class="hero-kpi"><div class="kpi-value red" data-count="35.8" data-fmt="pct">0</div><div class="kpi-label">Emergency Rate</div><div class="kpi-sub">Unplanned admissions</div></div>
     <div class="hero-kpi"><div class="kpi-value green" data-count="54" data-fmt="num">0</div><div class="kpi-label">DAX Measures</div><div class="kpi-sub">Across 7 folders</div></div>
     <div class="hero-kpi"><div class="kpi-value" data-count="48360197" data-fmt="compact">0</div><div class="kpi-label">Bed Days</div><div class="kpi-sub">Total inpatient consumption</div></div>
@@ -377,7 +377,7 @@ extract does not contain.</p>
           <tbody>
             <tr><td>SO1</td><td>Provide a single trusted source of NHS activity metrics for 2024/25</td></tr>
             <tr><td>SO2</td><td>Enable CORE20PLUS5 equity reporting aligned to NHS England requirements</td></tr>
-            <tr><td>SO3</td><td>Support the national elective recovery programme with granular backlog analysis</td></tr>
+            <tr><td>SO3</td><td>Support the national elective recovery programme with granular analysis of long waits</td></tr>
             <tr><td>SO4</td><td>Underpin provider benchmarking and pathway improvement initiatives</td></tr>
           </tbody>
         </table>
@@ -433,9 +433,9 @@ extract does not contain.</p>
           <thead><tr><th>ID</th><th>Requirement</th><th>Priority</th><th>Key Measures</th></tr></thead>
           <tbody>
             <tr><td>FR01</td><td>National KPI dashboard with FCEs, FAEs, bed days, emergency rate, day case rate</td><td><span class="badge b-crit">Critical</span></td><td>Total FCEs, Emergency Rate %, Day Case Rate %</td></tr>
-            <tr><td>FR02</td><td>Regional benchmarking map with activity, wait and backlog toggle</td><td><span class="badge b-crit">Critical</span></td><td>Avg Elective Wait Days, Waiting 18 Months Plus</td></tr>
+            <tr><td>FR02</td><td>Regional benchmarking map with activity, wait and long waits toggle</td><td><span class="badge b-crit">Critical</span></td><td>Avg Elective Wait Days, Waited 18 Months Plus</td></tr>
             <tr><td>FR03</td><td>Deprivation gradient across 10 IMD deciles</td><td><span class="badge b-crit">Critical</span></td><td>Deprivation Emergency Ratio, Deprivation Bed Day Gap</td></tr>
-            <tr><td>FR04</td><td>Elective backlog tracker with all six wait bands</td><td><span class="badge b-crit">Critical</span></td><td>Backlog Severity Score, 18 Month Plus % of Backlog</td></tr>
+            <tr><td>FR04</td><td>Elective long waits tracker with all six wait bands</td><td><span class="badge b-crit">Critical</span></td><td>Long Wait Severity Score, 18 Month Plus % of Long Waits</td></tr>
             <tr><td>FR05</td><td>Age and gender demographic profile</td><td><span class="badge b-high">High</span></td><td>Male/Female FCEs, Elderly %, Children FCEs</td></tr>
             <tr><td>FR06</td><td>Specialty demand heatmap (FCE × age band)</td><td><span class="badge b-high">High</span></td><td>via oth MAINSPEF + _Specialty_Ref</td></tr>
             <tr><td>FR07</td><td>Ethnicity equity dashboard — CORE20PLUS5</td><td><span class="badge b-high">High</span></td><td>Ethnicity Missing Rate %, Ethnic Group Broad</td></tr>
@@ -554,7 +554,7 @@ extract does not contain.</p>
       <div class="chart-wrap" style="height:240px"><canvas id="chartEthnicity"></canvas></div>
     </div>
     <div class="chart-card">
-      <div class="chart-title">Regional 18m+ Backlog Distribution</div>
+      <div class="chart-title">Regional 18m+ Waits Distribution</div>
       <div class="chart-sub">South West holds 43% of national 18m+ patients</div>
       <div class="chart-wrap" style="height:240px"><canvas id="chartBacklogRegion"></canvas></div>
     </div>
@@ -637,7 +637,7 @@ extract does not contain.</p>
         <div class="profile-row"><span class="profile-key">Median LOS</span><span class="profile-val">1 day</span></div>
         <div class="profile-row"><span class="profile-key">LOS Mean:Median</span><span class="profile-val pv-warn">4.69× skew</span></div>
       </div>
-      <div class="profile-card"><div class="profile-card-title">Backlog</div>
+      <div class="profile-card"><div class="profile-card-title">Long Waits</div>
         <div class="profile-row"><span class="profile-key">Under 1 month</span><span class="profile-val pv-good">2,857,425</span></div>
         <div class="profile-row"><span class="profile-key">1–3 months</span><span class="profile-val">1,730,742</span></div>
         <div class="profile-row"><span class="profile-key">3–6 months</span><span class="profile-val">728,786</span></div>
@@ -672,7 +672,7 @@ extract does not contain.</p>
   <div class="tab-panel" id="tab-t-region">
     <div class="region-table-wrap">
       <table class="region-table">
-        <thead><tr><th>Region</th><th>FCEs</th><th>Avg Wait (days)</th><th>Emergency</th><th>18m+ Backlog</th><th>Bed Days</th></tr></thead>
+        <thead><tr><th>Region</th><th>FCEs</th><th>Avg Wait (days)</th><th>Emergency</th><th>18m+ Waits</th><th>Bed Days</th></tr></thead>
         <tbody>
           <tr><td class="rn">Midlands</td><td>4,458,065</td><td>80.9</td><td>1,403,215</td><td>9,160</td><td>—</td></tr>
           <tr><td class="rn">NE & Yorkshire</td><td>3,671,825</td><td>77.4</td><td>1,073,475</td><td>5,955</td><td>—</td></tr>
@@ -707,7 +707,7 @@ extract does not contain.</p>
       <div class="chart-wrap" style="height:280px"><canvas id="chartKPITargets"></canvas></div>
     </div>
     <div class="chart-card">
-      <div class="chart-title">Report 4 Preview — Backlog Wait Band Stack by Region</div>
+      <div class="chart-title">Report 4 Preview — Long Waits by Wait Band and Region</div>
       <div class="chart-sub">100% stacked — share of admissions in each wait band</div>
       <div class="chart-wrap" style="height:280px"><canvas id="chartBacklogStack"></canvas></div>
     </div>
@@ -733,13 +733,13 @@ extract does not contain.</p>
       <div class="rc-body">
         <div class="rc-purpose">One-page strategic overview for monthly board pack. KPI cards with conditional formatting, bullet chart vs NHS targets. Default slicer locked to 2024/25.</div>
         <ul class="rc-visuals">
-          <li>5 KPI cards: Total FCEs, Emergency Rate %, Avg Wait Days, Waiting 18m+, Day Case Rate % — all with red/amber/green formatting</li>
+          <li>5 KPI cards: Total FCEs, Emergency Rate %, Avg Wait Days, Waited 18m+, Day Case Rate % — all with red/amber/green formatting</li>
           <li>Horizontal bullet chart: actual vs NHS target for each KPI</li>
-          <li>Single large KPI: Waiting 18 Months Plus with red pulse indicator</li>
+          <li>KPI card: Waited 18 Months Plus</li>
           <li>Calendar[NHS Year] slicer defaulted via _NHS_Year_Lookup[Is_Current_Year]</li>
         </ul>
-        <div class="rc-measures"><div class="rc-measures-label">Key Measures</div><div class="m-tags"><span class="m-tag">Total FCEs</span><span class="m-tag">Emergency Rate %</span><span class="m-tag">Day Case Rate %</span><span class="m-tag">Avg Elective Wait Days</span><span class="m-tag">Waiting 18 Months Plus</span><span class="m-tag">Bed Days per FCE</span></div></div>
-        <div class="rc-alert"><strong>Key message:</strong> The 18m+ backlog figure with a red indicator. This is the number every board member will be asked about — surface it prominently.</div>
+        <div class="rc-measures"><div class="rc-measures-label">Key Measures</div><div class="m-tags"><span class="m-tag">Total FCEs</span><span class="m-tag">Emergency Rate %</span><span class="m-tag">Day Case Rate %</span><span class="m-tag">Avg Elective Wait Days</span><span class="m-tag">Waited 18 Months Plus</span><span class="m-tag">Bed Days per FCE</span></div></div>
+        <div class="rc-alert"><strong>Key message:</strong> Long waits are concentrated in one provider (RH8); the card links to provider drill-down so outliers are checked before conclusions are drawn.</div>
       </div>
     </div>
 
@@ -753,7 +753,7 @@ extract does not contain.</p>
           <li>Data label annotation on South West calling out 125.8-day wait explicitly</li>
           <li>Detail table: all wait bands by region (Under 1m → 18m+)</li>
         </ul>
-        <div class="rc-measures"><div class="rc-measures-label">Key Measures</div><div class="m-tags"><span class="m-tag">Avg Elective Wait Days</span><span class="m-tag">Emergency Admissions</span><span class="m-tag">Waiting 18 Months Plus</span><span class="m-tag">Backlog 6 Months Plus</span></div></div>
+        <div class="rc-measures"><div class="rc-measures-label">Key Measures</div><div class="m-tags"><span class="m-tag">Avg Elective Wait Days</span><span class="m-tag">Emergency Admissions</span><span class="m-tag">Waited 18 Months Plus</span><span class="m-tag">Long Waits 6 Months Plus</span></div></div>
         <div class="rc-alert"><strong>Filter:</strong> pla[ORG_LEVEL] = "REGION" and pla[MEASURE_TYPE] = "Summary" and pla[ORG_CODE] &lt;&gt; "Q99" — prevents national totals contaminating regional comparisons and excludes Wales, which is not an English commissioning region.</div>
       </div>
     </div>
@@ -775,17 +775,17 @@ extract does not contain.</p>
     </div>
 
     <div class="report-card">
-      <div class="rc-header"><div class="rc-num">Report 04</div><div class="rc-title">Elective Backlog Tracker</div><div class="rc-aud">Operations · RTT Team · Recovery Board</div></div>
+      <div class="rc-header"><div class="rc-num">Report 04</div><div class="rc-title">Elective Long Waits Tracker</div><div class="rc-aud">Operations · RTT Team · Recovery Board</div></div>
       <div class="rc-body">
         <div class="rc-purpose">Monitor the elective waiting list and recovery trajectory. 100% stacked bar chart by region with all wait bands. What-If parameter for scenario modelling.</div>
         <ul class="rc-visuals">
           <li>100% stacked bar: 7 wait bands by region — South West 18m+ share shown against other regions</li>
-          <li>Table: 7 regions ranked by Waiting 18m+ with conditional red formatting</li>
+          <li>Table: 7 regions ranked by Waited 18m+ with conditional red formatting</li>
           <li>What-If parameter: "If capacity increases by X%" → clearance projection</li>
-          <li>5 KPI cards: 18m+, Backlog 6m+, 18m+ % of Backlog, Severity Score, Avg Wait</li>
+          <li>5 KPI cards: 18m+, Long Waits 6m+, 18m+ % of Long Waits, Severity Score, Avg Wait</li>
         </ul>
-        <div class="rc-measures"><div class="rc-measures-label">Key Measures</div><div class="m-tags"><span class="m-tag">Waiting 18 Months Plus</span><span class="m-tag">Backlog 6 Months Plus</span><span class="m-tag">18 Month Plus % of Backlog</span><span class="m-tag">Backlog Severity Score</span><span class="m-tag">Waiting List to Planned Admission Ratio</span></div></div>
-        <div class="rc-alert"><strong>DAX What-If:</strong> [Waiting 18 Months Plus] / (1 + WhatIfParam/100) — residual backlog under capacity increase scenarios.</div>
+        <div class="rc-measures"><div class="rc-measures-label">Key Measures</div><div class="m-tags"><span class="m-tag">Waited 18 Months Plus</span><span class="m-tag">Long Waits 6 Months Plus</span><span class="m-tag">18 Month Plus % of Long Waits</span><span class="m-tag">Long Wait Severity Score</span><span class="m-tag">Waiting List to Planned Admission Ratio</span></div></div>
+        <div class="rc-alert"><strong>DAX What-If:</strong> [Waited 18 Months Plus] / (1 + WhatIfParam/100) — illustrative reduction in 18m+ waits under a percentage change scenario.</div>
       </div>
     </div>
 

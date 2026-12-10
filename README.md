@@ -156,7 +156,7 @@ The full SQL implementation and query patterns are documented in [T-SQL.md](T-SQ
 | `FAE_PLANNED_SUM` | Planned Admissions | Pre-booked elective admissions | Count |
 | `FAE_OTHER_SUM` | Other Admissions | Admissions not classified as emergency, waiting list or planned | Count |
 | `ELECDUR_CALC_Mean` | Mean Elective Wait | Mean days from decision to admit to admission, for elective admissions during the year | Days |
-| `ELECDUR_CALC_Median` | Median Elective Wait | Median days from decision to admit to admission | Days |admission | Days |
+| `ELECDUR_CALC_Median` | Median Elective Wait | Median days from decision to admit to admission | Days |
 | `SPELDUR_CALC_Mean` | Mean Length of Spell | Average inpatient spell duration | Days |
 | `UNDER_1MONTH_Sum` | Waited Under 1 Month | Elective admissions where the wait from decision to admit was under 1 month | Count |
 | `MONTHS1_2_Sum` | Waited 1–2 Months | Elective admissions after a 1–2 month wait from decision to admit | Count |
@@ -166,7 +166,6 @@ The full SQL implementation and query patterns are documented in [T-SQL.md](T-SQ
 | `MONTHS9_12_Sum` | Waited 9–12 Months | Elective admissions after a 9–12 month wait from decision to admit | Count |
 | `MONTHS12_18_Sum` | Waited 12–18 Months | Elective admissions after a 12–18 month wait from decision to admit | Count |
 | `MONTHS18_ABOVE_Sum` | Waited 18+ Months | Elective admissions after a wait of more than 18 months from decision to admit | Count |
-| `MONTHS18_ABOVE_Sum` | Waiting 18 Months+ | Patients admitted after more than 18 months | Count |
 | `SES_ELECTIVE_NDC_ZEPIDUR` | SES Elective | Spell Equivalent Spells — Elective (NHS Outcomes Framework) | Count |
 | `SES_EMERGENCY_NDC_ZEPIDUR` | SES Emergency | Spell Equivalent Spells — Emergency (NHS Outcomes Framework) | Count |
 | `SES_OTHER_NDC_ZEPIDUR` | SES Other | Spell Equivalent Spells — Other | Count |
@@ -506,14 +505,14 @@ All 54 measures live in the `_Measures` table, organised into 7 display folders.
 | `Median Elective Wait Days` | `0` | 34 | Median elective wait — less sensitive to outliers |
 | `Avg LOS Days` | `0.0` | 4.69 | Mean inpatient spell length |
 | `Median LOS Days` | `0` | 1 | Median spell length |
-| `Waiting Under 1 Month` | `#,##0` | 2,857,425 | Admitted within 1 month |
-| `Waiting 1 to 3 Months` | `#,##0` | 1,730,742 | Admitted after 1–3 months |
-| `Waiting 3 to 6 Months` | `#,##0` | 728,786 | Admitted after 3–6 months |
-| `Waiting 6 to 12 Months` | `#,##0` | 528,533 | RTT breach zone |
-| `Waiting 12 to 18 Months` | `#,##0` | 178,489 | Admissions after a 12–18 month wait |
-| `Waiting 18 Months Plus` | `#,##0` | 72,587 | Admissions after the longest wait band. Target: 0 |
-| `Backlog 6 Months Plus` | `#,##0` | 779,609 | Composite 6m+ backlog |
-| `18 Month Plus % of Backlog` | `0.0%` | 9.3% | 18m+ as % of all 6m+ backlog |
+| `Waited Under 1 Month` | `#,##0` | 2,857,425 | Elective admissions after a wait of under 1 month from decision to admit |
+| `Waited 1 to 3 Months` | `#,##0` | 1,730,742 | Elective admissions after a 1–3 month wait from decision to admit |
+| `Waited 3 to 6 Months` | `#,##0` | 728,786 | Elective admissions after a 3–6 month wait from decision to admit |
+| `Waited 6 to 12 Months` | `#,##0` | 528,533 | Elective admissions after a 6–12 month wait from decision to admit |
+| `Waited 12 to 18 Months` | `#,##0` | 178,489 | Elective admissions after a 12–18 month wait from decision to admit |
+| `Waited 18 Months Plus` | `#,##0` | 72,587 | Elective admissions after a wait of more than 18 months from decision to admit |
+| `Long Waits 6 Months Plus` | `#,##0` | 779,609 | Elective admissions after a wait of 6 months or more from decision to admit |
+| `18 Month Plus % of Long Waits` | `0.0%` | 9.3% | 18m+ as % of all 6m+ long waits |
 
 ### Folder 04 — Demographics
 
@@ -559,7 +558,7 @@ All 54 measures live in the `_Measures` table, organised into 7 display folders.
 | `FCEs per Bed Day` | `0.00` | 0.47 | Inverse of bed days per FCE — throughput efficiency |
 | `Emergency Admission Index` | `0.0` | 29.3 | Emergency admissions per 100 FCEs. Values >40 = high pressure |
 | `Waiting List to Planned Admission Ratio` | `0.00` | 2.78 | Waiting list admissions ÷ planned admissions. Describes the mix of elective admissions, not capacity |
-| `Backlog Severity Score` | `0.00` | 0.151 | Weighted composite: (18m+×3)+(12–18m×2)+(6–12m×1) ÷ total WL |
+| `Long Wait Severity Score` | `0.00` | 0.151 | Weighted composite: (18m+×3)+(12–18m×2)+(6–12m×1) ÷ total WL |
 | `SES Elective Spells` | `#,##0` | 220,081 | NHS Outcomes Framework elective spell proxy |
 | `Deprivation FCE Uplift %` | `0.0%` | 27.8% | % more FCEs in most deprived vs least deprived decile |
 
@@ -577,7 +576,7 @@ Royal Devon University Healthcare NHS FT (RH8) recorded **27,640** admissions af
 
 > **Implication:** A single provider this far outside the distribution warrants a data quality check (for example, how decision-to-admit dates are recorded) before it is read as a regional performance problem.
 
-| Region | FCEs | Avg Wait (days) | 18m+ Backlog |
+| Region | FCEs | Avg Wait (days) | 18m+ Waits |
 |--------|------|-----------------|--------------|
 | Midlands | 4,458,065 | 80.9 | 9,160 |
 | NE & Yorkshire | 3,671,825 | 77.4 | 5,955 |
@@ -682,10 +681,10 @@ This model supports six Power BI report pages. See the full HTML analytics platf
 
 | Report | Audience | Key Visuals | Primary Measures |
 |--------|----------|-------------|------------------|
-| **01 Executive Summary** | Trust Board, CEO | 5 KPI cards, bullet chart vs targets | Total FCEs, Emergency Rate %, Waiting 18 Months Plus |
-| **02 Regional Benchmarking** | Commissioning | Filled England map, sorted bar chart | Avg Elective Wait Days, Backlog 6 Months Plus |
+| **01 Executive Summary** | Trust Board, CEO | 5 KPI cards, bullet chart vs targets | Total FCEs, Emergency Rate %, Waited 18 Months Plus |
+| **02 Regional Benchmarking** | Commissioning | Filled England map, sorted bar chart | Avg Elective Wait Days, Long Waits 6 Months Plus |
 | **03 Deprivation & Equity** | Public Health | 10-decile gradient bar, ethnicity donut | Deprivation Emergency Ratio, Ethnicity Missing Rate % |
-| **04 Elective Backlog** | Operations, RTT | 100% stacked bar by wait band, What-If | Waiting 18 Months Plus, Backlog Severity Score |
+| **04 Elective Long Waits** | Operations, RTT | 100% stacked bar by wait band, What-If | Waited 18 Months Plus, Long Wait Severity Score |
 | **05 Clinical Demand** | Medical Director | Specialty × age heatmap, ICD-10 bar | Cancer/Respiratory/Circulatory/Mental Health measures |
 | **06 Provider Benchmarking** | Finance, Performance | Bubble scatter: LOS vs Emergency Rate | Emergency Admission Index, Bed Days per FCE |
 
