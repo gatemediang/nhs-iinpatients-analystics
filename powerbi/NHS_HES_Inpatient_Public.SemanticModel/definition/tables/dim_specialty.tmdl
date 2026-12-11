@@ -1,0 +1,62 @@
+/// Main specialty of the consultant (NHS Data Dictionary MAIN SPECIALTY CODE, data/reference/main_specialty.csv). Codes in HES without a description in the seed are left without one.
+table dim_specialty
+	lineageTag: 618dba9a-bea7-58d2-b506-b20ceece8243
+
+	/// Main specialty code. Joins to planning-file measure codes.
+	column specialty_code
+		dataType: string
+		lineageTag: 86e74593-4b94-5370-bc9e-c0751036d04d
+		summarizeBy: none
+		sourceColumn: specialty_code
+
+		annotation SummarizationSetBy = User
+
+	/// NHS Data Dictionary description.
+	column specialty_name
+		dataType: string
+		lineageTag: 0a8a3d75-3381-5d8b-ae01-ee8b6328a8c4
+		summarizeBy: none
+		sourceColumn: specialty_name
+
+		annotation SummarizationSetBy = User
+
+	/// Code and description, for axes and slicers.
+	column specialty
+		dataType: string
+		lineageTag: 62b2e433-dcde-5f13-b88d-aa11cbf0a5a2
+		summarizeBy: none
+		sourceColumn: specialty
+
+		annotation SummarizationSetBy = User
+
+	/// MAINSPEF|code, key to fact_national_breakdown.
+	column breakdown_key
+		dataType: string
+		isHidden
+		lineageTag: 9395b71a-286c-5bb1-bfdb-e9c2aea52f22
+		summarizeBy: none
+		sourceColumn: breakdown_key
+
+		annotation SummarizationSetBy = User
+
+	partition dim_specialty = m
+		mode: import
+		source =
+				let
+				    Pla = Table.SelectRows(fnGetCsv("hosp-epis-stat-admi-pla-2024-25.csv", null), each [MEASURE_TYPE] = "FCE main specialty consultant"),
+				    PlaCodes = Table.FromColumns({List.Distinct(List.Transform(Pla[MEASURE], Text.Trim))}, {"specialty_code"}),
+				    Oth = Table.SelectRows(fnGetCsv("hosp-epis-stat-admi-oth-2024-25.csv", null), each Text.Upper([Category]) = "MAINSPEF"),
+				    OthCodes = Table.FromColumns({List.Distinct(List.Transform(Oth[Code], Text.Trim))}, {"specialty_code"}),
+				    Codes = Table.Distinct(Table.Combine({PlaCodes, OthCodes})),
+				    Seed = Table.SelectColumns(fnGetCsv("reference/main_specialty.csv", null), {"specialty_code", "specialty_name"}),
+				    Joined = Table.ExpandTableColumn(Table.NestedJoin(Codes, {"specialty_code"}, Seed, {"specialty_code"}, "s", JoinKind.LeftOuter), "s", {"specialty_name"}),
+				    Name = Table.ReplaceValue(Joined, each [specialty_name], each if [specialty_name] <> null then [specialty_name]
+				        else if [specialty_code] = "&" then "Not known" else null, Replacer.ReplaceValue, {"specialty_name"}),
+				    Label = Table.AddColumn(Name, "specialty", each [specialty_code] & " " & (if [specialty_name] = null then "(no description in seed)" else [specialty_name]), type text),
+				    Key = Table.AddColumn(Label, "breakdown_key", each "MAINSPEF|" & [specialty_code], type text),
+				    Typed = Table.TransformColumnTypes(Key, {{"specialty_code", type text}, {"specialty_name", type text}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "NHS_HES_Inpatient_Public"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "aa334f7a-48a0-48de-8e12-68c42395fa19"
+  }
+}

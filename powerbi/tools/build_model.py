@@ -13,7 +13,9 @@ import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SM = ROOT / "NHS_HES_Inpatient.SemanticModel"
+# --public builds a copy without the RLS role, because Power BI blocks Publish to web for models with RLS.
+PUBLIC = "--public" in __import__("sys").argv
+SM = ROOT / ("NHS_HES_Inpatient_Public.SemanticModel" if PUBLIC else "NHS_HES_Inpatient.SemanticModel")
 DEF = SM / "definition"
 NS = uuid.UUID("5d0c4f7e-7a8c-4a55-9f0e-2c8a1f1b6a11")
 T = "\t"
@@ -1097,6 +1099,10 @@ role 'Region Manager'
 """
 
 
+if PUBLIC:
+    TABLES = [t for t in TABLES if t["name"] != "security_user_region"]
+
+
 def main():
     if DEF.exists():
         shutil.rmtree(DEF)
@@ -1108,7 +1114,8 @@ def main():
              f"annotation PBI_QueryOrder = {json.dumps(list(EXPRESSIONS) + [t['name'] for t in TABLES])}\n\n"
              "annotation __PBI_TimeIntelligenceEnabled = 0\n\n")
     model += "".join(f"ref table {q(n)}\n" for n in names)
-    model += "\nref role 'Region Manager'\n"
+    if not PUBLIC:
+        model += "\nref role 'Region Manager'\n"
     write(DEF / "model.tmdl", model)
     exprs = ""
     for name, e in EXPRESSIONS.items():
@@ -1136,7 +1143,8 @@ def main():
     for f, fc, t, tc in RELATIONSHIPS:
         rel += f"relationship {tag('rel', f, fc, t)}\n\tfromColumn: {q(f)}.{q(fc)}\n\ttoColumn: {q(t)}.{q(tc)}\n\n"
     write(DEF / "relationships.tmdl", rel)
-    write(DEF / "roles" / "Region Manager.tmdl", RLS.lstrip("\n"))
+    if not PUBLIC:
+        write(DEF / "roles" / "Region Manager.tmdl", RLS.lstrip("\n"))
     print(f"tables {len(names)}, measures {len(MEASURES)} ({sum(not x['hidden'] for x in MEASURES)} visible), relationships {len(RELATIONSHIPS)}")
 
 

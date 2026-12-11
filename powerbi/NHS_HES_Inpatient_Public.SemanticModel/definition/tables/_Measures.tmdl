@@ -1,0 +1,997 @@
+/// Container for every report measure, organised in display folders 01 to 09 (99 Helpers hidden).
+table _Measures
+	lineageTag: b9358626-b2b3-5ad0-bd54-6e05ea3b208b
+
+	/// Decides which organisation level a planning-file measure reads, so England, region and provider rows are never added together. Blank = an organisation or level is filtered explicitly (use the rows in context). PROVIDER when a provider attribute is filtered. REGION when only a region is filtered, or under RLS when the England row is hidden. Otherwise ENGLAND.
+	measure '_Org Level' =
+			VAR _explicitOrg =
+			    ISFILTERED ( dim_organisation[org_code] ) || ISFILTERED ( dim_organisation[org_name] )
+			        || ISFILTERED ( dim_organisation[org_label] ) || ISFILTERED ( dim_organisation[org_level] )
+			        || ISFILTERED ( dim_organisation[org_code_clean] ) || ISFILTERED ( dim_organisation[organisation_type] )
+			VAR _providerAttribute =
+			    ISFILTERED ( dim_organisation[provider_group] ) || ISFILTERED ( dim_organisation[is_independent_sector] )
+			        || ISFILTERED ( dim_organisation[is_chec_site] )
+			VAR _regionAttribute =
+			    ISFILTERED ( dim_organisation[region_name] ) || ISFILTERED ( dim_organisation[region_code] )
+			        || ISFILTERED ( dim_organisation[is_wales] )
+			VAR _englandVisible =
+			    NOT ISEMPTY ( CALCULATETABLE ( dim_organisation, dim_organisation[org_level] = "ENGLAND" ) )
+			RETURN
+			    SWITCH (
+			        TRUE (),
+			        _explicitOrg, BLANK (),
+			        _providerAttribute, "PROVIDER",
+			        _regionAttribute, "REGION",
+			        _englandVisible, "ENGLAND",
+			        "REGION"
+			    )
+		isHidden
+		displayFolder: 99 Helpers
+		lineageTag: f0d9b30f-8285-5595-a0e2-9be9a4ebfd66
+
+	/// Sum of planning-file values at the organisation level chosen by [_Org Level]. Every planning-file measure is built on this.
+	measure '_Org Value' =
+			VAR _level = [_Org Level]
+			RETURN
+			    IF (
+			        ISBLANK ( _level ),
+			        SUM ( fact_org_measure[value] ),
+			        CALCULATE ( SUM ( fact_org_measure[value] ), dim_organisation[org_level] = _level )
+			    )
+		formatString: #,##0
+		isHidden
+		displayFolder: 99 Helpers
+		lineageTag: e959a51c-d70b-548c-a07d-a15960342fa1
+
+	/// Sum of England-level breakdown values (oth file). Always constrain the category.
+	measure '_Breakdown Value' = SUM ( fact_national_breakdown[value] )
+		formatString: #,##0
+		isHidden
+		displayFolder: 99 Helpers
+		lineageTag: 16781b1f-1a10-53de-8832-3dc602c797a1
+
+	/// Sum of England-level procedure values (proc file).
+	measure '_Procedure Value' = SUM ( fact_procedure[value] )
+		formatString: #,##0
+		isHidden
+		displayFolder: 99 Helpers
+		lineageTag: ef386ab0-483f-5fd7-a010-a9a5d5c8457b
+
+	/// Sum of England-level diagnosis values (diag file).
+	measure '_Diagnosis Value' = SUM ( fact_diagnosis[value] )
+		formatString: #,##0
+		isHidden
+		displayFolder: 99 Helpers
+		lineageTag: 640e922c-a36b-5654-bb04-61e1d869a126
+
+	/// Planning-file values summed exactly as filtered, with no organisation-level logic. For data quality reconciliation only.
+	measure '_Planning Value Raw' = SUM ( fact_org_measure[value] )
+		formatString: #,##0
+		isHidden
+		displayFolder: 99 Helpers
+		lineageTag: edb06a9c-ac8a-5ffa-ada4-cd66852311fa
+
+	/// Finished consultant episodes (FCE_SUM). An FCE is a continuous period of care under one consultant; one admission can contain several FCEs.
+	measure 'Total FCEs' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "FCE_SUM" )
+		formatString: #,##0
+		displayFolder: 01 Activity
+		lineageTag: e480181a-428a-5778-a2d8-b70ab4cb6171
+
+	/// Finished admission episodes (FAE_SUM): the first FCE of each admission, so roughly the number of admissions.
+	measure 'Total FAEs' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "FAE_SUM" )
+		formatString: #,##0
+		displayFolder: 01 Activity
+		lineageTag: 38ffe86c-97c8-5887-a607-c6adf523163e
+
+	/// Bed days across all FCEs (FCE_BED_DAYS).
+	measure 'Total Bed Days' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "FCE_BED_DAYS" )
+		formatString: #,##0
+		displayFolder: 01 Activity
+		lineageTag: e39447a0-02f4-5b38-ba1f-660146380d64
+
+	/// Ordinary (overnight or longer) FCEs (FCE_ORDINARY).
+	measure 'Ordinary FCEs' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "FCE_ORDINARY" )
+		formatString: #,##0
+		displayFolder: 01 Activity
+		lineageTag: 4bb36d1c-0692-5b90-9634-ace5f270834b
+
+	/// Bed days divided by FCEs. Reflects case mix as much as efficiency.
+	measure 'Bed Days per FCE' = DIVIDE ( [Total Bed Days], [Total FCEs] )
+		formatString: 0.00
+		displayFolder: 01 Activity
+		lineageTag: 56ccf5f2-50ee-5f33-b53a-f8b6a4cd248f
+
+	/// Average consultant episodes per admission.
+	measure 'FCEs per FAE' = DIVIDE ( [Total FCEs], [Total FAEs] )
+		formatString: 0.00
+		displayFolder: 01 Activity
+		lineageTag: 504c0020-8013-59d2-93e8-20efb4950ede
+
+	/// Providers in the current filter with a published (non-suppressed) FCE count.
+	measure 'Provider Count' =
+			COUNTROWS (
+			    CALCULATETABLE (
+			        VALUES ( fact_org_measure[org_code] ),
+			        dim_organisation[org_level] = "PROVIDER",
+			        dim_measure[measure_code] = "FCE_SUM",
+			        NOT ISBLANK ( fact_org_measure[value] )
+			    )
+			)
+		formatString: #,##0
+		displayFolder: 01 Activity
+		lineageTag: 5410c239-c221-533c-8e07-ac96726cd96f
+
+	/// Emergency finished admission episodes (FAE_EMERGENCY_SUM).
+	measure 'Emergency Admissions' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "FAE_EMERGENCY_SUM" )
+		formatString: #,##0
+		displayFolder: 02 Admission Method
+		lineageTag: 99fb9d5d-aa60-5309-93fe-3426ad0679fa
+
+	/// Elective admissions from the waiting list (FAE_WAITLIST_SUM).
+	measure 'Waiting List Admissions' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "FAE_WAITLIST_SUM" )
+		formatString: #,##0
+		displayFolder: 02 Admission Method
+		lineageTag: bf79a435-e630-5218-99d7-5f43fac80e01
+
+	/// Planned elective admissions, e.g. scheduled repeat procedures (FAE_PLANNED_SUM). A separate admission type, not spare capacity.
+	measure 'Planned Admissions' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "FAE_PLANNED_SUM" )
+		formatString: #,##0
+		displayFolder: 02 Admission Method
+		lineageTag: bd89a57b-d219-5155-af1d-f49086281a16
+
+	/// Other admission methods, e.g. maternity and transfers (FAE_OTHER_SUM).
+	measure 'Other Admissions' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "FAE_OTHER_SUM" )
+		formatString: #,##0
+		displayFolder: 02 Admission Method
+		lineageTag: 393633a6-b6dc-57b9-826b-5c495a27bcec
+
+	/// Waiting list plus planned admissions.
+	measure 'Elective Admissions' = [Waiting List Admissions] + [Planned Admissions]
+		formatString: #,##0
+		displayFolder: 02 Admission Method
+		lineageTag: 95be5cc3-f8a5-5c4a-9374-9cf66e56657c
+
+	/// Emergency admissions as a share of all FAEs. England 35.8%.
+	measure 'Emergency Rate %' = DIVIDE ( [Emergency Admissions], [Total FAEs] )
+		formatString: 0.0%
+		displayFolder: 02 Admission Method
+		lineageTag: eee81c68-9510-56b8-881e-9dcee149fb24
+
+	/// Waiting list plus planned admissions as a share of all FAEs.
+	measure 'Elective % of Admissions' = DIVIDE ( [Elective Admissions], [Total FAEs] )
+		formatString: 0.0%
+		displayFolder: 02 Admission Method
+		lineageTag: b7294e4d-504f-563f-98c6-72258b91c7fd
+
+	/// Waiting list admissions divided by planned admissions (England 7,322,118 / 2,638,492 = 2.78). Describes the mix of elective admissions; planned admissions are a separate admission type, not spare capacity.
+	measure 'Waiting List to Planned Admission Ratio' = DIVIDE ( [Waiting List Admissions], [Planned Admissions] )
+		formatString: 0.00
+		displayFolder: 02 Admission Method
+		lineageTag: d22101cf-e46e-561a-98af-fd48a37e7649
+
+	/// Emergency FAEs per 100 FCEs. No national threshold exists; use for comparison only.
+	measure 'Emergency Admissions per 100 FCEs' = DIVIDE ( [Emergency Admissions], [Total FCEs] ) * 100
+		formatString: 0.0
+		displayFolder: 02 Admission Method
+		lineageTag: 852e4e21-48d9-5af8-9f64-a10b1a362fae
+
+	/// Emergency spells with zero bed days that are not day cases (SES_EMERGENCY_NDC_ZEPIDUR), e.g. same-day emergency care discharges.
+	measure 'Zero Bed Day Emergency Spells' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "SES_EMERGENCY_NDC_ZEPIDUR" )
+		formatString: #,##0
+		displayFolder: 02 Admission Method
+		lineageTag: a19bbf23-111e-5281-a32d-e8c7a251dcb2
+
+	/// Share of FAEs by admission method; use with dim_measure[measure_name] filtered to the Admission method group.
+	measure 'Admission Method Share %' =
+			VAR _total = [Total FAEs]
+			RETURN
+			    DIVIDE ( CALCULATE ( [_Org Value], KEEPFILTERS ( dim_measure[measure_group] = "Admission method" ) ), _total )
+		formatString: 0.0%
+		displayFolder: 02 Admission Method
+		lineageTag: c012d26a-3904-5bb3-86cb-f3fef31401ca
+
+	/// FAEs by admission method; put dim_measure[measure_name] on the axis.
+	measure 'Admissions by Method' = CALCULATE ( [_Org Value], KEEPFILTERS ( dim_measure[measure_group] = "Admission method" ) )
+		formatString: #,##0
+		displayFolder: 02 Admission Method
+		lineageTag: 13fa5512-3968-5fcb-8342-10f46f7461dc
+
+	/// Mean days from decision to admit to admission for elective admissions during the year (ELECDUR_CALC_Mean). Not referral to treatment and not the RTT clock. For one organisation it is the published value (England 83.6). For a group of providers it is an estimate weighted by each provider's wait band counts.
+	measure 'Mean Elective Wait (Days)' =
+			VAR _level = [_Org Level]
+			VAR _orgs =
+			    CALCULATETABLE (
+			        VALUES ( dim_organisation[org_code] ),
+			        KEEPFILTERS ( FILTER ( ALL ( dim_organisation[org_level] ), ISBLANK ( _level ) || dim_organisation[org_level] = _level ) )
+			    )
+			VAR _perOrg =
+			    ADDCOLUMNS (
+			        _orgs,
+			        "@mean", CALCULATE ( SUM ( fact_org_measure[value] ), dim_measure[measure_code] = "ELECDUR_CALC_MEAN" ),
+			        "@weight", CALCULATE ( SUM ( fact_org_measure[value] ), dim_measure[measure_group] = "Wait band" )
+			    )
+			VAR _valid = FILTER ( _perOrg, NOT ISBLANK ( [@mean] ) )
+			RETURN
+			    IF (
+			        COUNTROWS ( _valid ) = 1,
+			        MAXX ( _valid, [@mean] ),
+			        DIVIDE ( SUMX ( _valid, [@mean] * [@weight] ), SUMX ( FILTER ( _valid, NOT ISBLANK ( [@weight] ) ), [@weight] ) )
+			    )
+		formatString: 0.0
+		displayFolder: 03 Elective Waits
+		lineageTag: bb615ed7-fe9d-536a-83f6-c8d22bb5f258
+
+	/// Published median days from decision to admit to admission (ELECDUR_CALC_Median). England 34. Medians cannot be combined, so this is blank for groups of organisations.
+	measure 'Median Elective Wait (Days)' =
+			VAR _level = [_Org Level]
+			VAR _orgs =
+			    CALCULATETABLE (
+			        VALUES ( dim_organisation[org_code] ),
+			        KEEPFILTERS ( FILTER ( ALL ( dim_organisation[org_level] ), ISBLANK ( _level ) || dim_organisation[org_level] = _level ) )
+			    )
+			RETURN
+			    IF ( COUNTROWS ( _orgs ) = 1, CALCULATE ( [_Org Value], dim_measure[measure_code] = "ELECDUR_CALC_MEDIAN" ) )
+		formatString: 0
+		displayFolder: 03 Elective Waits
+		lineageTag: 5cac41d1-4825-55ff-96cb-1db9b697be2d
+
+	/// Mean spell length of stay in days (SPELDUR_CALC_Mean). Published value for one organisation (England 4.7); FAE-weighted estimate for groups.
+	measure 'Mean Length of Stay (Days)' =
+			VAR _level = [_Org Level]
+			VAR _orgs =
+			    CALCULATETABLE (
+			        VALUES ( dim_organisation[org_code] ),
+			        KEEPFILTERS ( FILTER ( ALL ( dim_organisation[org_level] ), ISBLANK ( _level ) || dim_organisation[org_level] = _level ) )
+			    )
+			VAR _perOrg =
+			    ADDCOLUMNS ( _orgs,
+			        "@mean", CALCULATE ( SUM ( fact_org_measure[value] ), dim_measure[measure_code] = "SPELDUR_CALC_MEAN" ),
+			        "@weight", CALCULATE ( SUM ( fact_org_measure[value] ), dim_measure[measure_code] = "FAE_SUM" ) )
+			VAR _valid = FILTER ( _perOrg, NOT ISBLANK ( [@mean] ) )
+			RETURN
+			    IF ( COUNTROWS ( _valid ) = 1, MAXX ( _valid, [@mean] ),
+			        DIVIDE ( SUMX ( _valid, [@mean] * [@weight] ), SUMX ( FILTER ( _valid, NOT ISBLANK ( [@weight] ) ), [@weight] ) ) )
+		formatString: 0.0
+		displayFolder: 03 Elective Waits
+		lineageTag: 6bec99dd-c47c-5060-9c46-24d1bce728f7
+
+	/// Elective admissions in the year counted by wait band (sum of the eight bands, England about 6.1 million). Completed waits of patients admitted, not the waiting list. Use with dim_wait_band on an axis.
+	measure 'Elective Admissions with Recorded Wait' = CALCULATE ( [_Org Value], KEEPFILTERS ( dim_measure[measure_group] = "Wait band" ) )
+		formatString: #,##0
+		displayFolder: 03 Elective Waits
+		lineageTag: c9ab43ee-fa8d-5736-898a-c0470a8f2313
+
+	/// Elective admissions after a wait of under 1 month from decision to admit (UNDER_1MONTH_Sum).
+	measure 'Waited Under 1 Month' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "UNDER_1MONTH_SUM" )
+		formatString: #,##0
+		displayFolder: 03 Elective Waits
+		lineageTag: ef9d758a-38d8-5890-adfe-90cbe1490cf7
+
+	/// Elective admissions after a 1 to 3 month wait (MONTHS1_2 + MONTHS2_3).
+	measure 'Waited 1 to 3 Months' = CALCULATE ( [_Org Value], dim_measure[measure_code] IN { "MONTHS1_2_SUM", "MONTHS2_3_SUM" } )
+		formatString: #,##0
+		displayFolder: 03 Elective Waits
+		lineageTag: 1304686d-8f3e-5171-86dc-d9ae631b15db
+
+	/// Elective admissions after a 3 to 6 month wait (MONTHS3_6_Sum).
+	measure 'Waited 3 to 6 Months' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "MONTHS3_6_SUM" )
+		formatString: #,##0
+		displayFolder: 03 Elective Waits
+		lineageTag: e6d60ebc-f814-5cb8-8e00-b324132a6091
+
+	/// Elective admissions after a 6 to 12 month wait (MONTHS6_9 + MONTHS9_12).
+	measure 'Waited 6 to 12 Months' = CALCULATE ( [_Org Value], dim_measure[measure_code] IN { "MONTHS6_9_SUM", "MONTHS9_12_SUM" } )
+		formatString: #,##0
+		displayFolder: 03 Elective Waits
+		lineageTag: 0f8075e4-79fe-50df-89f2-6a0ee2e95342
+
+	/// Elective admissions after a 12 to 18 month wait (MONTHS12_18_Sum).
+	measure 'Waited 12 to 18 Months' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "MONTHS12_18_SUM" )
+		formatString: #,##0
+		displayFolder: 03 Elective Waits
+		lineageTag: 49a8008a-9186-502f-9582-3a2171bd479d
+
+	/// Elective admissions in the year after a wait of more than 18 months from decision to admit (MONTHS18_ABOVE_Sum). England 72,587. Completed waits, not the current waiting list.
+	measure 'Waited 18 Months Plus' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "MONTHS18_ABOVE_SUM" )
+		formatString: #,##0
+		displayFolder: 03 Elective Waits
+		lineageTag: 28e025f6-9a4d-572f-a8d2-495514571bdb
+
+	/// Elective admissions after a wait of 6 months or more.
+	measure 'Long Waits 6 Months Plus' = CALCULATE ( [_Org Value], dim_wait_band[is_long_wait_6m_plus] = TRUE () )
+		formatString: #,##0
+		displayFolder: 03 Elective Waits
+		lineageTag: b783519c-a6d1-5fef-9b4a-35fc67fb7811
+
+	/// Share of elective admissions (with a recorded wait) that waited more than 18 months.
+	measure 'Waited 18 Months Plus %' = DIVIDE ( [Waited 18 Months Plus], [Elective Admissions with Recorded Wait] )
+		formatString: 0.0%
+		displayFolder: 03 Elective Waits
+		lineageTag: 01147c0a-1860-5d40-b535-d2186d88dda8
+
+	/// 18 months plus as a share of all waits of 6 months or more.
+	measure 'Waited 18 Months Plus % of Long Waits' = DIVIDE ( [Waited 18 Months Plus], [Long Waits 6 Months Plus] )
+		formatString: 0.0%
+		displayFolder: 03 Elective Waits
+		lineageTag: 37aeb91a-434e-55b4-95ea-ffb6fe7c02d2
+
+	/// Share of elective admissions in each wait band within the current organisation.
+	measure 'Wait Band Share %' =
+			DIVIDE (
+			    [Elective Admissions with Recorded Wait],
+			    CALCULATE ( [Elective Admissions with Recorded Wait], REMOVEFILTERS ( dim_wait_band ) )
+			)
+		formatString: 0.0%
+		displayFolder: 03 Elective Waits
+		lineageTag: 04393b38-db2b-5c1d-8518-9a4c21aad0a9
+
+	/// Selected value of the What-if slider (0 to 50%).
+	measure 'Scenario Reduction %' = SELECTEDVALUE ( 'Scenario Reduction'[Scenario Reduction], 0 ) / 100
+		formatString: 0%
+		displayFolder: 03 Elective Waits
+		lineageTag: 5f9b4908-0362-50a3-a4c6-2b5c0bdb56dd
+
+	/// Illustrative only: 18 months plus completed waits if they were reduced by the selected percentage. Not a forecast of the waiting list.
+	measure 'Waited 18 Months Plus (Scenario)' = [Waited 18 Months Plus] * ( 1 - [Scenario Reduction %] )
+		formatString: #,##0
+		displayFolder: 03 Elective Waits
+		lineageTag: 0db5c577-bc8b-5f2e-935f-6cc346c5f9d8
+
+	/// Day case FCEs (FCE_DAY). England 8,661,338.
+	measure 'Day Case FCEs' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "FCE_DAY" )
+		formatString: #,##0
+		displayFolder: 04 Day Case
+		lineageTag: 59accb4b-2cce-54d5-ac33-d611e8b2ed76
+
+	/// Day case FCEs as a share of all FCEs (England 38.4%). Includes emergencies, so it reflects case mix and must not be compared with procedure-level day surgery targets such as 80%.
+	measure 'Day Case Rate %' = DIVIDE ( [Day Case FCEs], [Total FCEs] )
+		formatString: 0.0%
+		displayFolder: 04 Day Case
+		lineageTag: f95f29b8-f8a0-5f32-ac28-a0f93cf360e5
+
+	/// England FCEs by OPCS-4 main procedure (proc file). Not available by provider.
+	measure 'Procedure FCEs (National)' = CALCULATE ( [_Procedure Value], dim_measure[measure_code] = "FCE_SUM" )
+		formatString: #,##0
+		displayFolder: 04 Day Case
+		lineageTag: c43a0a92-fe7f-5745-9758-680cd56a6fab
+
+	/// England day case FCEs by OPCS-4 main procedure.
+	measure 'Procedure Day Case FCEs (National)' = CALCULATE ( [_Procedure Value], dim_measure[measure_code] = "FCE_DAY_CASES" )
+		formatString: #,##0
+		displayFolder: 04 Day Case
+		lineageTag: f3dc897a-918f-5197-be6f-bd1dcf2e61b0
+
+	/// Procedure-level day case rate, England only (FCE_DAY_CASES_Sum / FCE_Sum), e.g. C75 99.4%, H22 97.3%, H25 88.1%. Use with dim_opcs on the axis.
+	measure 'Day Case Rate % by Procedure (National)' = DIVIDE ( [Procedure Day Case FCEs (National)], [Procedure FCEs (National)] )
+		formatString: 0.0%
+		displayFolder: 04 Day Case
+		lineageTag: 199a70b4-ade4-5eec-a044-fbebe5249f2b
+
+	/// FCEs for male patients.
+	measure 'Male FCEs' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "FCE_MALE_SUM" )
+		formatString: #,##0
+		displayFolder: 05 Demographics
+		lineageTag: 58d8b253-61de-5007-ad2b-6f03c6534e8c
+
+	/// FCEs for female patients.
+	measure 'Female FCEs' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "FCE_FEMALE_SUM" )
+		formatString: #,##0
+		displayFolder: 05 Demographics
+		lineageTag: cfb0b694-59a5-505e-ba6e-de59c76e807f
+
+	/// FCEs with gender not known or not specified.
+	measure 'Gender Unknown FCEs' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "FCE_UNKNOWN_GENDER_SUM" )
+		formatString: #,##0
+		displayFolder: 05 Demographics
+		lineageTag: c0f4000e-9b84-5d4b-867a-c38e7c7c48fe
+
+	/// Female share of FCEs. Includes maternity, so not a like-for-like comparison of need.
+	measure 'Female % of FCEs' = DIVIDE ( [Female FCEs], [Total FCEs] )
+		formatString: 0.0%
+		displayFolder: 05 Demographics
+		lineageTag: be2eec6a-c6b7-507e-9ea5-ff1be25dc373
+
+	/// FCEs by gender; put dim_measure[measure_name] on the axis.
+	measure 'FCEs by Gender' = CALCULATE ( [_Org Value], KEEPFILTERS ( dim_measure[measure_group] = "Gender" ) )
+		formatString: #,##0
+		displayFolder: 05 Demographics
+		lineageTag: 5edcd230-9601-5089-bd77-b6760c36ac3b
+
+	/// FCEs by age band at start of episode; use with dim_age_band on the axis.
+	measure 'FCEs by Age Band' = CALCULATE ( [_Org Value], KEEPFILTERS ( dim_measure[measure_group] = "Age band" ) )
+		formatString: #,##0
+		displayFolder: 05 Demographics
+		lineageTag: 6f994023-3b82-5ba4-b43c-17720c2002be
+
+	/// FCEs for patients aged 75 or over.
+	measure 'FCEs Aged 75 Plus' = CALCULATE ( [_Org Value], dim_age_band[life_stage] = "75+" )
+		formatString: #,##0
+		displayFolder: 05 Demographics
+		lineageTag: 3295c996-5196-5ee8-aace-9b361a7923b8
+
+	/// Share of FCEs for patients aged 75 or over (England 27.5%).
+	measure 'FCEs Aged 75 Plus %' = DIVIDE ( [FCEs Aged 75 Plus], [Total FCEs] )
+		formatString: 0.0%
+		displayFolder: 05 Demographics
+		lineageTag: c90f6c2e-46bc-58a9-936d-22c2c3a88022
+
+	/// FCEs for patients aged under 16.
+	measure 'FCEs Under 16' = CALCULATE ( [_Org Value], dim_age_band[life_stage] = "Under 16" )
+		formatString: #,##0
+		displayFolder: 05 Demographics
+		lineageTag: 0f605b80-4e64-5007-a0dc-d619b6dc0dbd
+
+	/// FCEs for patients aged 16 to 64.
+	measure 'FCEs Aged 16 to 64' = CALCULATE ( [_Org Value], dim_age_band[life_stage] = "16-64" )
+		formatString: #,##0
+		displayFolder: 05 Demographics
+		lineageTag: fa21c4af-3d9e-57ac-8eaa-4a654c86f805
+
+	/// England FCEs by recorded ethnic category (oth file).
+	measure 'Ethnicity FCEs (National)' = CALCULATE ( [_Breakdown Value], dim_measure[measure_code] = "FCE_SUM", fact_national_breakdown[category] = "ETHNICITY" )
+		formatString: #,##0
+		displayFolder: 05 Demographics
+		lineageTag: 7ca57850-c26a-566c-a169-d12e77cf3e31
+
+	/// Share of England FCEs by ethnic group.
+	measure 'Ethnicity Share of FCEs %' = DIVIDE ( [Ethnicity FCEs (National)], CALCULATE ( [Ethnicity FCEs (National)], REMOVEFILTERS ( dim_ethnicity ) ) )
+		formatString: 0.0%
+		displayFolder: 05 Demographics
+		lineageTag: c3a72bef-5038-5c97-b494-dcac775fc0a5
+
+	/// FCEs with ethnicity Not stated or Not known (England 13.0%). A data quality risk for equity analysis such as Core20PLUS5.
+	measure 'Ethnicity Not Stated Rate %' = DIVIDE ( CALCULATE ( [Ethnicity FCEs (National)], dim_ethnicity[is_not_stated] = TRUE () ), CALCULATE ( [Ethnicity FCEs (National)], REMOVEFILTERS ( dim_ethnicity ) ) )
+		formatString: 0.0%
+		displayFolder: 05 Demographics
+		lineageTag: 3d6debb0-4aaa-5097-9a5b-b5df9a93c839
+
+	/// England FCEs by IMD decile of residence (oth file).
+	measure 'IMD FCEs' = CALCULATE ( [_Breakdown Value], dim_measure[measure_code] = "FCE_SUM", fact_national_breakdown[category] = "IMD_DECILE" )
+		formatString: #,##0
+		displayFolder: 06 Deprivation and Equity
+		lineageTag: b581e29c-739d-5c13-8235-b1c096cabc6f
+
+	/// England emergency FAEs by IMD decile.
+	measure 'IMD Emergency Admissions' = CALCULATE ( [_Breakdown Value], dim_measure[measure_code] = "FAE_EMERGENCY_SUM", fact_national_breakdown[category] = "IMD_DECILE" )
+		formatString: #,##0
+		displayFolder: 06 Deprivation and Equity
+		lineageTag: 9765605c-d611-53cb-ae8f-d6d7059d6bc9
+
+	/// England bed days by IMD decile.
+	measure 'IMD Bed Days' = CALCULATE ( [_Breakdown Value], dim_measure[measure_code] = "FCE_BED_DAYS", fact_national_breakdown[category] = "IMD_DECILE" )
+		formatString: #,##0
+		displayFolder: 06 Deprivation and Equity
+		lineageTag: 6ea2af6d-2d8a-53f1-af14-3908172e631c
+
+	/// England FAEs by IMD decile.
+	measure 'IMD FAEs' = CALCULATE ( [_Breakdown Value], dim_measure[measure_code] = "FAE_SUM", fact_national_breakdown[category] = "IMD_DECILE" )
+		formatString: #,##0
+		displayFolder: 06 Deprivation and Equity
+		lineageTag: a6006781-e367-5487-9113-2453cefc5ecf
+
+	/// Emergency FAEs as a share of FAEs within each IMD decile.
+	measure 'IMD Emergency Rate %' = DIVIDE ( [IMD Emergency Admissions], [IMD FAEs] )
+		formatString: 0.0%
+		displayFolder: 06 Deprivation and Equity
+		lineageTag: ce7e9641-0f3e-5f4c-bda8-5d88067c5ede
+
+	/// Emergency FAEs, most deprived 10% (832,523).
+	measure 'Most Deprived Emergency Admissions' = CALCULATE ( [IMD Emergency Admissions], dim_imd_decile[decile_number] = 1 )
+		formatString: #,##0
+		displayFolder: 06 Deprivation and Equity
+		lineageTag: 07bd303d-163d-507a-9bba-b95103177a91
+
+	/// Emergency FAEs, least deprived 10% (521,340).
+	measure 'Least Deprived Emergency Admissions' = CALCULATE ( [IMD Emergency Admissions], dim_imd_decile[decile_number] = 10 )
+		formatString: #,##0
+		displayFolder: 06 Deprivation and Equity
+		lineageTag: 02abf2b2-5a90-56a7-a1a3-e99394964634
+
+	/// Emergency admissions, most deprived decile divided by least deprived (832,523 / 521,340 = 1.60). Crude counts, not age-standardised. Deciles have roughly equal populations, so this is a fair crude comparison; it does not show cause.
+	measure 'Deprivation Emergency Ratio' = DIVIDE ( [Most Deprived Emergency Admissions], [Least Deprived Emergency Admissions] )
+		formatString: 0.00
+		displayFolder: 06 Deprivation and Equity
+		lineageTag: 03e9112f-2c8b-5381-8f92-3846613aa833
+
+	/// Absolute difference in emergency FAEs between the most and least deprived deciles.
+	measure 'Deprivation Emergency Gap' = [Most Deprived Emergency Admissions] - [Least Deprived Emergency Admissions]
+		formatString: #,##0
+		displayFolder: 06 Deprivation and Equity
+		lineageTag: 929b3055-3205-5754-8ee8-9d73e93d8e46
+
+	/// FCEs, most deprived 10%.
+	measure 'Most Deprived FCEs' = CALCULATE ( [IMD FCEs], dim_imd_decile[decile_number] = 1 )
+		formatString: #,##0
+		displayFolder: 06 Deprivation and Equity
+		lineageTag: 524760cb-6e6e-5b5a-ae9c-a906d0a0170c
+
+	/// FCEs, least deprived 10%.
+	measure 'Least Deprived FCEs' = CALCULATE ( [IMD FCEs], dim_imd_decile[decile_number] = 10 )
+		formatString: #,##0
+		displayFolder: 06 Deprivation and Equity
+		lineageTag: 595197ca-0ac9-5222-a183-6fbbe63df068
+
+	/// Bed days, most deprived 10%.
+	measure 'Most Deprived Bed Days' = CALCULATE ( [IMD Bed Days], dim_imd_decile[decile_number] = 1 )
+		formatString: #,##0
+		displayFolder: 06 Deprivation and Equity
+		lineageTag: db7b502e-2862-5f72-b018-835b76fdb74c
+
+	/// Bed days, least deprived 10%.
+	measure 'Least Deprived Bed Days' = CALCULATE ( [IMD Bed Days], dim_imd_decile[decile_number] = 10 )
+		formatString: #,##0
+		displayFolder: 06 Deprivation and Equity
+		lineageTag: 1317d039-9233-5590-907b-d8354631a5d4
+
+	/// How many more FCEs the most deprived decile has than the least deprived (crude).
+	measure 'Deprivation FCE Uplift %' = DIVIDE ( [Most Deprived FCEs], [Least Deprived FCEs] ) - 1
+		formatString: 0.0%
+		displayFolder: 06 Deprivation and Equity
+		lineageTag: 1afe19e3-4e3a-589e-b3fc-75ae6f844976
+
+	/// How many more bed days the most deprived decile uses than the least deprived (crude).
+	measure 'Deprivation Bed Day Uplift %' = DIVIDE ( [Most Deprived Bed Days], [Least Deprived Bed Days] ) - 1
+		formatString: 0.0%
+		displayFolder: 06 Deprivation and Equity
+		lineageTag: 05a3458f-64ae-5e12-ac54-1a838802cc15
+
+	/// FAEs by ICD-10 chapter of primary diagnosis (planning file). Use with dim_diagnosis_chapter on the axis.
+	measure 'Admissions by Diagnosis Chapter' = CALCULATE ( [_Org Value], KEEPFILTERS ( dim_measure[measure_group] = "Diagnosis chapter" ) )
+		formatString: #,##0
+		displayFolder: 07 Clinical
+		lineageTag: 99b01c86-9377-53b4-a214-df454bbf7ca7
+
+	/// FAEs with a primary diagnosis in ICD-10 C00-D48: Neoplasms.
+	measure 'Cancer Admissions (C00-D48)' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "C00_D48" )
+		formatString: #,##0
+		displayFolder: 07 Clinical
+		lineageTag: 4e8db823-7a63-5252-beae-7adc60b5cc69
+
+	/// FAEs with a primary diagnosis in ICD-10 K00-K93: Diseases of the digestive system.
+	measure 'Digestive Admissions (K00-K93)' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "K00_K93" )
+		formatString: #,##0
+		displayFolder: 07 Clinical
+		lineageTag: 00c3043b-f7e8-5b70-bf2a-3233629c3ef8
+
+	/// FAEs with a primary diagnosis in ICD-10 J00-J99: Diseases of the respiratory system.
+	measure 'Respiratory Admissions (J00-J99)' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "J00_J99" )
+		formatString: #,##0
+		displayFolder: 07 Clinical
+		lineageTag: b1e1ec2e-69a2-5d93-90a4-02d22b964f97
+
+	/// FAEs with a primary diagnosis in ICD-10 I00-I99: Diseases of the circulatory system.
+	measure 'Circulatory Admissions (I00-I99)' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "I00_I99" )
+		formatString: #,##0
+		displayFolder: 07 Clinical
+		lineageTag: 50488da9-c725-5aaf-87c1-2b28472dc739
+
+	/// FAEs with a primary diagnosis in ICD-10 M00-M99: Musculoskeletal and connective tissue.
+	measure 'Musculoskeletal Admissions (M00-M99)' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "M00_M99" )
+		formatString: #,##0
+		displayFolder: 07 Clinical
+		lineageTag: 8c33b724-602c-558a-b1f0-97fc4352da61
+
+	/// FAEs with a primary diagnosis in ICD-10 O00-O99: Pregnancy, childbirth and the puerperium.
+	measure 'Maternity Admissions (O00-O99)' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "O00_O99" )
+		formatString: #,##0
+		displayFolder: 07 Clinical
+		lineageTag: 3f101cc8-d99a-5df7-93fd-74f3192fd82b
+
+	/// FAEs with a primary diagnosis of mental and behavioural disorders. HES Admitted Patient Care excludes most mental health inpatient activity, which is reported in the Mental Health Services Data Set, so this understates mental health demand.
+	measure 'Mental Health Admissions (F00-F99)' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "F00_F99" )
+		formatString: #,##0
+		displayFolder: 07 Clinical
+		lineageTag: 6c1d3859-a705-5e09-93cf-8dde92b76659
+
+	/// FCEs by OPCS-4 chapter of main procedure (planning file, available by provider).
+	measure 'FCEs by Procedure Group' = CALCULATE ( [_Org Value], KEEPFILTERS ( dim_measure[measure_group] = "Procedure group" ) )
+		formatString: #,##0
+		displayFolder: 07 Clinical
+		lineageTag: 29fae1a6-b6bf-52d7-a6e4-22fb9e12fbd0
+
+	/// FCEs with no procedure recorded, largely medical admissions.
+	measure 'No Procedure FCEs' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "NO_PROCEDURE_SUM" )
+		formatString: #,##0
+		displayFolder: 07 Clinical
+		lineageTag: f5b5bf4d-7e4a-5d4f-a1e3-bf6d3f5e8bc5
+
+	/// Share of FCEs with no procedure recorded.
+	measure 'No Procedure % of FCEs' = DIVIDE ( [No Procedure FCEs], [Total FCEs] )
+		formatString: 0.0%
+		displayFolder: 07 Clinical
+		lineageTag: aa79a0f4-a9d6-5e42-9b09-3c70584f09be
+
+	/// England FCEs by main specialty of consultant (oth file).
+	measure 'Specialty FCEs (National)' = CALCULATE ( [_Breakdown Value], dim_measure[measure_code] = "FCE_SUM", fact_national_breakdown[category] = "MAINSPEF" )
+		formatString: #,##0
+		displayFolder: 07 Clinical
+		lineageTag: a6fc4d91-2430-5dc2-9cfa-4aa33eaef51e
+
+	/// England FCEs by main specialty and age band, for the specialty x age heatmap.
+	measure 'Specialty FCEs by Age Band (National)' = CALCULATE ( [_Breakdown Value], fact_national_breakdown[category] = "MAINSPEF", KEEPFILTERS ( dim_measure[measure_group] = "Age band" ) )
+		formatString: #,##0
+		displayFolder: 07 Clinical
+		lineageTag: 2623789d-cab3-5266-bb1c-3b7056b36148
+
+	/// Published mean length of stay for one main specialty, England.
+	measure 'Specialty Mean Length of Stay (National)' = IF ( HASONEVALUE ( dim_specialty[specialty_code] ), CALCULATE ( [_Breakdown Value], dim_measure[measure_code] = "SPELDUR_CALC_MEAN", fact_national_breakdown[category] = "MAINSPEF" ) )
+		formatString: 0.0
+		displayFolder: 07 Clinical
+		lineageTag: 18d3b64f-9239-51fc-8d97-03ce646203a8
+
+	/// Emergency FAEs as a share of FAEs for a main specialty, England.
+	measure 'Specialty Emergency Rate % (National)' = DIVIDE ( CALCULATE ( [_Breakdown Value], dim_measure[measure_code] = "FAE_EMERGENCY_SUM", fact_national_breakdown[category] = "MAINSPEF" ), CALCULATE ( [_Breakdown Value], dim_measure[measure_code] = "FAE_SUM", fact_national_breakdown[category] = "MAINSPEF" ) )
+		formatString: 0.0%
+		displayFolder: 07 Clinical
+		lineageTag: 445d9977-6e1a-5af9-ad02-ea85df4da874
+
+	/// England FCEs by ICD-10 primary diagnosis code (diag file). Filter dim_icd10[code_level] to avoid adding 3- and 4-character rows together.
+	measure 'Diagnosis FCEs (National)' = CALCULATE ( [_Diagnosis Value], dim_measure[measure_code] = "FCE_SUM" )
+		formatString: #,##0
+		displayFolder: 07 Clinical
+		lineageTag: 31dfc941-3137-504b-8f12-b34c45d44ee6
+
+	/// FAEs by first external cause group.
+	measure 'Admissions by External Cause' = CALCULATE ( [_Org Value], KEEPFILTERS ( dim_measure[measure_group] = "External cause" ) )
+		formatString: #,##0
+		displayFolder: 07 Clinical
+		lineageTag: 9a886d33-4331-5ca9-a050-a33051c11a40
+
+	/// Share of England's 18 months plus completed waits. RH8 Royal Devon: 27,640 of 72,587 (38%), which needs a data quality check before it is read as performance.
+	measure 'Share of England 18m+ Waits' = DIVIDE ( [Waited 18 Months Plus], CALCULATE ( [Waited 18 Months Plus], REMOVEFILTERS ( dim_organisation ) ) )
+		formatString: 0.0%
+		displayFolder: 08 Provider Benchmarking
+		lineageTag: 23031ada-70ef-5d74-a5d1-832f67b4c35e
+
+	/// A provider's share of its region's published 18 months plus waits (RH8: 88% of the South West's 31,415).
+	measure 'Share of Region 18m+ Waits' =
+			VAR _region = SELECTEDVALUE ( dim_organisation[region_code] )
+			RETURN
+			    IF (
+			        NOT ISBLANK ( _region ) && NOT ( _region IN { "UNMAPPED", "ENGLAND" } ),
+			        DIVIDE (
+			            [Waited 18 Months Plus],
+			            CALCULATE ( [Waited 18 Months Plus], REMOVEFILTERS ( dim_organisation ), dim_organisation[org_code] = _region )
+			        )
+			    )
+		formatString: 0.0%
+		displayFolder: 08 Provider Benchmarking
+		lineageTag: dd9f5d4b-b428-5809-9628-4fdb798b3186
+
+	/// Estimated mean elective wait for the selected provider's region with that provider removed, weighted by wait band counts. South West excluding RH8 is about 80 days against 125.8 including it. An estimate, because published means and band counts are rounded.
+	measure 'Region Mean Wait excl. Selected Provider' =
+			VAR _org = SELECTEDVALUE ( dim_organisation[org_code] )
+			VAR _region = SELECTEDVALUE ( dim_organisation[region_code] )
+			VAR _providerMean = [Mean Elective Wait (Days)]
+			VAR _providerWeight = [Elective Admissions with Recorded Wait]
+			VAR _regionMean = CALCULATE ( [Mean Elective Wait (Days)], REMOVEFILTERS ( dim_organisation ), dim_organisation[org_code] = _region )
+			VAR _regionWeight = CALCULATE ( [Elective Admissions with Recorded Wait], REMOVEFILTERS ( dim_organisation ), dim_organisation[org_code] = _region )
+			RETURN
+			    IF (
+			        NOT ISBLANK ( _org ) && NOT ( _region IN { "UNMAPPED", "ENGLAND" } ) && _org <> _region,
+			        DIVIDE ( _regionMean * _regionWeight - _providerMean * _providerWeight, _regionWeight - _providerWeight )
+			    )
+		formatString: 0.0
+		displayFolder: 08 Provider Benchmarking
+		lineageTag: 88e99644-19e6-5ef4-9427-527c6b5745d6
+
+	/// Upper IQR fence (Q3 + 1.5 x IQR) of provider mean elective waits, across providers with at least 100 recorded elective waits.
+	measure 'Provider Mean Wait Upper Fence (Days)' =
+			VAR _values =
+			    CALCULATETABLE (
+			        ADDCOLUMNS (
+			            VALUES ( fact_org_measure[org_code] ),
+			            "@mean", CALCULATE ( SUM ( fact_org_measure[value] ), dim_measure[measure_code] = "ELECDUR_CALC_MEAN" ),
+			            "@waits", CALCULATE ( SUM ( fact_org_measure[value] ), dim_measure[measure_group] = "Wait band" )
+			        ),
+			        REMOVEFILTERS ( dim_organisation ),
+			        dim_organisation[org_level] = "PROVIDER"
+			    )
+			VAR _eligible = FILTER ( _values, NOT ISBLANK ( [@mean] ) && [@waits] >= 100 )
+			VAR _q1 = PERCENTILEX.INC ( _eligible, [@mean], 0.25 )
+			VAR _q3 = PERCENTILEX.INC ( _eligible, [@mean], 0.75 )
+			RETURN
+			    _q3 + 1.5 * ( _q3 - _q1 )
+		formatString: 0.0
+		displayFolder: 08 Provider Benchmarking
+		lineageTag: dc353629-cec0-559f-bdf5-d6a6f95a3a8e
+
+	/// 1 when a provider's mean elective wait is above the upper IQR fence and it has at least 100 recorded waits; 0 otherwise. Flags a provider for a data quality and operational check, not a judgement.
+	measure 'Provider Mean Wait Outlier Flag' =
+			VAR _mean = [Mean Elective Wait (Days)]
+			VAR _waits = [Elective Admissions with Recorded Wait]
+			RETURN
+			    IF (
+			        HASONEVALUE ( dim_organisation[org_code] ) && NOT ISBLANK ( _mean ),
+			        IF ( _waits >= 100 && _mean > [Provider Mean Wait Upper Fence (Days)], 1, 0 )
+			    )
+		formatString: 0
+		displayFolder: 08 Provider Benchmarking
+		lineageTag: 6b199f63-c791-55d7-a455-1d25d1184cc2
+
+	/// Number of providers flagged as mean wait outliers in the current filter.
+	measure 'Provider Outlier Count' =
+			SUMX (
+			    CALCULATETABLE ( VALUES ( dim_organisation[org_code] ), dim_organisation[org_level] = "PROVIDER" ),
+			    [Provider Mean Wait Outlier Flag]
+			)
+		formatString: #,##0
+		displayFolder: 08 Provider Benchmarking
+		lineageTag: e196b92a-98c8-57e3-b8d4-31fadd315e08
+
+	/// Conditional formatting colour: red for mean wait outliers, warm yellow for CHEC Preston, aqua for other CHEC sites, NHS blue otherwise.
+	measure 'Provider Highlight Colour' =
+			VAR _code = SELECTEDVALUE ( dim_organisation[org_code] )
+			RETURN
+			    SWITCH (
+			        TRUE (),
+			        [Provider Mean Wait Outlier Flag] = 1, "#DA291C",
+			        _code = "Z9G5F", "#FFB81C",
+			        SELECTEDVALUE ( dim_organisation[provider_group] ) = "CHEC", "#00A499",
+			        "#005EB8"
+			    )
+		displayFolder: 08 Provider Benchmarking
+		lineageTag: 6980f299-9fa1-56f6-874f-4063147acccf
+
+	/// Rank of a provider among all providers by 18 months plus completed waits (1 = most).
+	measure 'Provider Rank by 18m+ Waits' =
+			VAR _mine = [Waited 18 Months Plus]
+			VAR _all =
+			    CALCULATETABLE (
+			        ADDCOLUMNS ( VALUES ( dim_organisation[org_code] ), "@v", [Waited 18 Months Plus] ),
+			        REMOVEFILTERS ( dim_organisation ),
+			        dim_organisation[org_level] = "PROVIDER"
+			    )
+			RETURN
+			    IF ( HASONEVALUE ( dim_organisation[org_code] ) && NOT ISBLANK ( _mine ), COUNTROWS ( FILTER ( _all, [@v] > _mine ) ) + 1 )
+		formatString: #,##0
+		displayFolder: 08 Provider Benchmarking
+		lineageTag: 75c68c6b-6804-5a08-8d36-c34c33e7fb06
+
+	/// FCEs with a main procedure in OPCS-4 chapter C (Eye), from the planning file so available by provider.
+	measure 'Eye Procedure FCEs' = CALCULATE ( [_Org Value], dim_measure[measure_code] = "EYE_SUM" )
+		formatString: #,##0
+		displayFolder: 08 Provider Benchmarking
+		lineageTag: d5af1092-45cd-5081-8fc1-6dcfc914d537
+
+	/// Eye procedure FCEs as a share of all FCEs: how specialised a provider is in eye surgery.
+	measure 'Eye Procedure Share of FCEs %' = DIVIDE ( [Eye Procedure FCEs], [Total FCEs] )
+		formatString: 0.0%
+		displayFolder: 08 Provider Benchmarking
+		lineageTag: 2750bf1d-1e8d-5931-9b37-33c98da26604
+
+	/// Share of England's eye procedure FCEs.
+	measure 'Share of England Eye Procedure FCEs %' = DIVIDE ( [Eye Procedure FCEs], CALCULATE ( [Eye Procedure FCEs], REMOVEFILTERS ( dim_organisation ) ) )
+		formatString: 0.0%
+		displayFolder: 08 Provider Benchmarking
+		lineageTag: cb129e2d-c008-5fc3-9f0c-3630e4c7a15d
+
+	/// Average eye procedure FCEs per provider site in the group.
+	measure 'Eye Procedure FCEs per Site' = DIVIDE ( [Eye Procedure FCEs], [Provider Count] )
+		formatString: #,##0
+		displayFolder: 08 Provider Benchmarking
+		lineageTag: 1e57356f-a633-5292-b755-55af3c423c00
+
+	/// Provider sites in the current filter.
+	measure Sites =
+			COUNTROWS (
+			    CALCULATETABLE ( VALUES ( dim_organisation[org_code] ), dim_organisation[org_level] = "PROVIDER" )
+			)
+		formatString: #,##0
+		displayFolder: 08 Provider Benchmarking
+		lineageTag: e6b4335f-a019-5e44-9561-5da5b3ca7883
+
+	/// Rows loaded from the planning file in the current filter.
+	measure 'Planning Rows' = COUNTROWS ( fact_org_measure )
+		formatString: #,##0
+		displayFolder: 09 Data Quality
+		lineageTag: 4db6b854-0443-5a42-bce7-9b6b6b70519e
+
+	/// Planning-file values suppressed by NHS England ('*'). 5,231 of 66,323 rows.
+	measure 'Suppressed Values' = CALCULATE ( COUNTROWS ( fact_org_measure ), fact_org_measure[is_suppressed] = TRUE () )
+		formatString: #,##0
+		displayFolder: 09 Data Quality
+		lineageTag: c9ba6ce9-01d9-57e0-a11a-3444ac440178
+
+	/// Share of planning-file values suppressed (7.9% overall).
+	measure 'Suppression Rate %' = DIVIDE ( [Suppressed Values], [Planning Rows] )
+		formatString: 0.0%
+		displayFolder: 09 Data Quality
+		lineageTag: bda132dc-f5c2-528e-9b5d-c74ce9bc049c
+
+	/// Share of oth-file values suppressed.
+	measure 'Breakdown Suppression Rate %' = DIVIDE ( CALCULATE ( COUNTROWS ( fact_national_breakdown ), fact_national_breakdown[is_suppressed] = TRUE () ), COUNTROWS ( fact_national_breakdown ) )
+		formatString: 0.0%
+		displayFolder: 09 Data Quality
+		lineageTag: 32ede218-3721-5098-abc2-ba9cc937110c
+
+	/// Share of proc-file values suppressed.
+	measure 'Procedure Suppression Rate %' = DIVIDE ( CALCULATE ( COUNTROWS ( fact_procedure ), fact_procedure[is_suppressed] = TRUE () ), COUNTROWS ( fact_procedure ) )
+		formatString: 0.0%
+		displayFolder: 09 Data Quality
+		lineageTag: 448b5887-5f2a-571d-8555-f486fd0bfcc6
+
+	/// Share of diag-file values suppressed.
+	measure 'Diagnosis Suppression Rate %' = DIVIDE ( CALCULATE ( COUNTROWS ( fact_diagnosis ), fact_diagnosis[is_suppressed] = TRUE () ), COUNTROWS ( fact_diagnosis ) )
+		formatString: 0.0%
+		displayFolder: 09 Data Quality
+		lineageTag: c75142bc-f22b-557d-9f31-fd2b0e91ddb3
+
+	/// Providers with no NHS ODS region match (mostly independent sector sites, plus a few NHS bodies not in the ODS trust list).
+	measure 'Unmapped Provider Count' = CALCULATE ( COUNTROWS ( dim_organisation ), dim_organisation[org_level] = "PROVIDER", dim_organisation[region_code] = "UNMAPPED" )
+		formatString: #,##0
+		displayFolder: 09 Data Quality
+		lineageTag: d7c886f9-6b06-5a7b-ae2b-636d33a665ef
+
+	/// 3-character NHS provider codes with no ODS region match.
+	measure 'Unmapped NHS Provider Count' = CALCULATE ( COUNTROWS ( dim_organisation ), dim_organisation[org_level] = "PROVIDER", dim_organisation[region_code] = "UNMAPPED", dim_organisation[is_independent_sector] = FALSE () )
+		formatString: #,##0
+		displayFolder: 09 Data Quality
+		lineageTag: 4573702e-2258-599b-8dc3-bb722424dea2
+
+	/// Value from the presentation provider table, for reconciliation with the planning file.
+	measure 'Provider Table Value' = SUM ( fact_provider_table[value] )
+		formatString: #,##0
+		displayFolder: 09 Data Quality
+		lineageTag: 16c51895-5024-5624-9b6d-339cb14c8d22
+
+	/// Provider table minus planning file for the same organisation and measure. Mean and median waits differ by rounding.
+	measure 'Provider Table Difference' = [Provider Table Value] - [_Planning Value Raw]
+		formatString: #,##0.0
+		displayFolder: 09 Data Quality
+		lineageTag: 2bd795b2-4625-5c9f-8067-052c5968443f
+
+	/// Share of FCEs with a known gender.
+	measure 'Gender Recorded %' = 1 - DIVIDE ( [Gender Unknown FCEs], [Total FCEs] )
+		formatString: 0.0%
+		displayFolder: 09 Data Quality
+		lineageTag: 900782b0-83b8-5908-b843-796bff2800d5
+
+	/// Age band FCEs as a share of all FCEs.
+	measure 'Age Recorded %' = DIVIDE ( [FCEs by Age Band], [Total FCEs] )
+		formatString: 0.0%
+		displayFolder: 09 Data Quality
+		lineageTag: c223ff8e-2e5e-545c-b176-8d4887effb19
+
+	/// FCEs with an IMD decile (an English residence) as a share of England FCEs.
+	measure 'IMD Recorded %' = DIVIDE ( CALCULATE ( [IMD FCEs], REMOVEFILTERS ( dim_imd_decile ) ), CALCULATE ( [Total FCEs], REMOVEFILTERS ( dim_organisation ) ) )
+		formatString: 0.0%
+		displayFolder: 09 Data Quality
+		lineageTag: bcf63943-499a-5f98-bea1-22aa4e35f2fd
+
+	/// FCEs with a stated ethnic category.
+	measure 'Ethnicity Recorded %' = 1 - [Ethnicity Not Stated Rate %]
+		formatString: 0.0%
+		displayFolder: 09 Data Quality
+		lineageTag: 68d275d0-2eb4-5a79-83a6-77722fed3f3b
+
+	/// Share of FCEs with a procedure. Low values are expected for medical admissions, so this is case mix as much as completeness.
+	measure 'Procedure Recorded %' = 1 - [No Procedure % of FCEs]
+		formatString: 0.0%
+		displayFolder: 09 Data Quality
+		lineageTag: a95218ad-fc2a-5e36-b63a-f61ec38e3b94
+
+	/// Actual value of the selected data quality check, computed from the model. Organisation filters are removed so checks always run against the full data (under RLS, organisation checks show what the user can see).
+	measure 'DQ Actual' =
+			VAR _id = SELECTEDVALUE ( dq_control_total[check_id] )
+			RETURN
+			    SWITCH (
+			        _id,
+			        1, CALCULATE ( [Total FCEs], REMOVEFILTERS ( dim_organisation ) ),
+			        2, CALCULATE ( [Total FAEs], REMOVEFILTERS ( dim_organisation ) ),
+			        3, CALCULATE ( [Day Case FCEs], REMOVEFILTERS ( dim_organisation ) ),
+			        4, CALCULATE ( [Emergency Admissions], REMOVEFILTERS ( dim_organisation ) ),
+			        5, CALCULATE ( [Waiting List Admissions], REMOVEFILTERS ( dim_organisation ) ),
+			        6, CALCULATE ( [Planned Admissions], REMOVEFILTERS ( dim_organisation ) ),
+			        7, ROUND ( CALCULATE ( [Mean Elective Wait (Days)], REMOVEFILTERS ( dim_organisation ) ), 1 ),
+			        8, CALCULATE ( [Median Elective Wait (Days)], REMOVEFILTERS ( dim_organisation ) ),
+			        9, CALCULATE ( [Waited 18 Months Plus], REMOVEFILTERS ( dim_organisation ) ),
+			        10, CALCULATE ( [Waited 18 Months Plus], REMOVEFILTERS ( dim_organisation ), dim_organisation[org_code] = "Y58" ),
+			        11, CALCULATE ( [Waited 18 Months Plus], REMOVEFILTERS ( dim_organisation ), dim_organisation[org_code] = "RH8" ),
+			        12, [Most Deprived Emergency Admissions],
+			        13, [Least Deprived Emergency Admissions],
+			        14, ROUND ( [Deprivation Emergency Ratio], 2 ),
+			        15, ROUND ( CALCULATE ( [Waiting List to Planned Admission Ratio], REMOVEFILTERS ( dim_organisation ) ), 2 ),
+			        16, CALCULATE ( [_Planning Value Raw], REMOVEFILTERS ( dim_organisation ), dim_organisation[org_level] = "PROVIDER", dim_measure[measure_code] = "FCE_SUM" ),
+			        17, CALCULATE ( [_Planning Value Raw], REMOVEFILTERS ( dim_organisation ), dim_organisation[org_level] = "PROVIDER", dim_measure[measure_code] = "MONTHS18_ABOVE_SUM" ),
+			        18, CALCULATE ( [Elective Admissions with Recorded Wait], REMOVEFILTERS ( dim_organisation ) ),
+			        19, CALCULATE ( [Provider Table Value], REMOVEFILTERS ( dim_organisation ), dim_organisation[org_code] = "ENGLAND", dim_measure[measure_code] = "FCE_SUM" ),
+			        20, CALCULATE ( [Diagnosis FCEs (National)], dim_icd10[code_level] = "3-character" ),
+			        21, CALCULATE ( [Procedure FCEs (National)], dim_opcs[code_level] = "3-character" ),
+			        22, CALCULATE ( COUNTROWS ( fact_org_measure ), REMOVEFILTERS ( dim_organisation ) ),
+			        23, COUNTROWS ( fact_national_breakdown ),
+			        24, COUNTROWS ( fact_procedure ),
+			        25, COUNTROWS ( fact_diagnosis ),
+			        26, CALCULATE ( [Suppressed Values], REMOVEFILTERS ( dim_organisation ) )
+			    )
+		formatString: #,0.##
+		displayFolder: 09 Data Quality
+		lineageTag: f1a18fa7-19ca-538c-a930-2be64e3f2e79
+
+	/// Expected value of the selected check.
+	measure 'DQ Expected' = SELECTEDVALUE ( dq_control_total[expected_value] )
+		formatString: #,0.##
+		displayFolder: 09 Data Quality
+		lineageTag: 9c8f311a-858d-5fe0-9202-5e23589bdb88
+
+	/// Actual minus expected.
+	measure 'DQ Difference' = IF ( HASONEVALUE ( dq_control_total[check_id] ), [DQ Actual] - [DQ Expected] )
+		formatString: #,##0.00
+		displayFolder: 09 Data Quality
+		lineageTag: 8af508c2-01e5-5db1-bfa8-20ac0516293e
+
+	/// Relative difference.
+	measure 'DQ Difference %' = IF ( HASONEVALUE ( dq_control_total[check_id] ), DIVIDE ( [DQ Actual] - [DQ Expected], [DQ Expected] ) )
+		formatString: 0.00%
+		displayFolder: 09 Data Quality
+		lineageTag: 966285d0-cb80-57c5-bacb-4a36601dd285
+
+	/// PASS when the actual value is within tolerance of the expected value (exact for control totals, 0.5% for sums of rounded provider values).
+	measure 'DQ Status' =
+			VAR _actual = [DQ Actual]
+			VAR _expected = [DQ Expected]
+			VAR _tolerance = SELECTEDVALUE ( dq_control_total[tolerance_pct], 0 )
+			RETURN
+			    IF (
+			        HASONEVALUE ( dq_control_total[check_id] ),
+			        IF ( NOT ISBLANK ( _actual ) && ABS ( _actual - _expected ) <= ABS ( _expected ) * _tolerance + 1E-9, "PASS", "FAIL" )
+			    )
+		displayFolder: 09 Data Quality
+		lineageTag: 4bdbcde8-72b8-549a-b183-0d4ffe9f311c
+
+	/// Conditional formatting colour for DQ Status (NHS green / emergency red).
+	measure 'DQ Status Colour' = SWITCH ( [DQ Status], "PASS", "#007F3B", "FAIL", "#DA291C" )
+		displayFolder: 09 Data Quality
+		lineageTag: 3e242732-361e-54c8-a9cd-9c22f213169b
+
+	/// Number of data quality checks passing.
+	measure 'DQ Checks Passed' = COUNTROWS ( FILTER ( VALUES ( dq_control_total[check_id] ), [DQ Status] = "PASS" ) )
+		formatString: #,##0
+		displayFolder: 09 Data Quality
+		lineageTag: 86fbd03e-df6f-51f6-9ad1-de5dd0ceb360
+
+	/// Number of data quality checks.
+	measure 'DQ Checks Total' = COUNTROWS ( VALUES ( dq_control_total[check_id] ) )
+		formatString: #,##0
+		displayFolder: 09 Data Quality
+		lineageTag: 7d00a096-f74a-5776-ba9e-d4b5922d5155
+
+	/// Text summary for the Data Quality page and Home footer.
+	measure 'DQ Checks Summary' = [DQ Checks Passed] & " of " & [DQ Checks Total] & " checks pass"
+		displayFolder: 09 Data Quality
+		lineageTag: 887d68fa-ffb9-5fdf-a41e-2fb0f917fb5b
+
+	/// Source footnote text.
+	measure 'Report Title Note' = "Source: NHS England, Hospital Episode Statistics, Admitted Patient Care 2024-25 (Open Government Licence v3.0). Published aggregates; values of 1 to 5 suppressed as *."
+		isHidden
+		displayFolder: 99 Helpers
+		lineageTag: e4e25480-9703-5f67-83c7-d91da8a48f86
+
+	/// Name of the selected organisation, for dynamic titles.
+	measure 'Selected Organisation' =
+			VAR _n = SELECTEDVALUE ( dim_organisation[org_label] )
+			RETURN IF ( ISBLANK ( _n ), "England", _n )
+		isHidden
+		displayFolder: 99 Helpers
+		lineageTag: 3ccbc074-ec5f-5c80-94fb-258a0990f1ae
+
+	/// Placeholder column so the table can hold measures.
+	column measure_table
+		dataType: string
+		isHidden
+		lineageTag: a6b6d932-32d4-5484-a6b5-f4c72b8124a3
+		summarizeBy: none
+		sourceColumn: measure_table
+
+		annotation SummarizationSetBy = User
+
+	partition _Measures = m
+		mode: import
+		source =
+				let
+				    Source = #table(type table [measure_table = text], {})
+				in
+				    Source
+
+	annotation PBI_ResultType = Table
+

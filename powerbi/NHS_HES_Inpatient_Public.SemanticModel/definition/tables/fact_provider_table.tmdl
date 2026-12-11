@@ -1,0 +1,66 @@
+/// Presentation provider table (hosp-epis-stat-admi-hosp-provider-tab), reshaped from its wide multi-row-header layout to one row per organisation x measure. Used only to reconcile against the planning file on the Data Quality page.
+table fact_provider_table
+	lineageTag: 74b71b33-e0be-571f-932d-4f0ec5468319
+
+	/// Organisation code (the 'Total' row is mapped to ENGLAND).
+	column org_code
+		dataType: string
+		isHidden
+		lineageTag: 6f3558a4-f36a-53b0-9c35-1374820baacc
+		summarizeBy: none
+		sourceColumn: org_code
+
+		annotation SummarizationSetBy = User
+
+	/// Planning-file measure code this column corresponds to.
+	column measure_code
+		dataType: string
+		isHidden
+		lineageTag: 28619a61-a2a5-577e-84ef-85df8752335f
+		summarizeBy: none
+		sourceColumn: measure_code
+
+		annotation SummarizationSetBy = User
+
+	/// Published value; null when suppressed. Mean and median waits are rounded to whole days in this file.
+	column value
+		dataType: double
+		isHidden
+		formatString: #,##0.00
+		lineageTag: f542eea4-6516-5021-b2d0-6eb9dbabb366
+		summarizeBy: sum
+		sourceColumn: value
+
+		annotation SummarizationSetBy = User
+
+	/// TRUE when suppressed by NHS England.
+	column is_suppressed
+		dataType: boolean
+		isHidden
+		lineageTag: 364b235b-c1ff-536a-8f8e-58d7de6af94f
+		summarizeBy: none
+		sourceColumn: is_suppressed
+
+		annotation SummarizationSetBy = User
+
+	partition fact_provider_table = m
+		mode: import
+		source =
+				let
+				    Source = Web.Contents("https://raw.githubusercontent.com", [RelativePath = GitHubDataPath & "hosp-epis-stat-admi-hosp-provider-2024-25-tab.csv"]),
+				    Csv = Csv.Document(Source, [Delimiter = ",", Columns = 50, Encoding = 1252, QuoteStyle = QuoteStyle.Csv]),
+				    Named = Table.RenameColumns(Csv, List.Zip({Table.ColumnNames(Csv), {"org_code", "org_description", "c3", "c4", "c5", "c6", "c7", "FCE_SUM", "FAE_SUM", "FCE_MALE_SUM", "FCE_FEMALE_SUM", "FCE_UNKNOWN_GENDER_SUM", "FAE_EMERGENCY_SUM", "FAE_WAITLIST_SUM", "FAE_PLANNED_SUM", "FAE_OTHER_SUM", "ELECDUR_CALC_MEAN", "ELECDUR_CALC_MEDIAN", "SPELDUR_CALC_MEAN", "SPELDUR_CALC_MEDIAN", "STARTAGE_CALC_MEAN", "AGE_0_SUM", "AGE_1_4_SUM", "AGE_5_9_SUM", "AGE_10_14_SUM", "AGE_15_SUM", "AGE_16_SUM", "AGE_17_SUM", "AGE_18_SUM", "AGE_19_SUM", "AGE_20_24_SUM", "AGE_25_29_SUM", "AGE_30_34_SUM", "AGE_35_39_SUM", "AGE_40_44_SUM", "AGE_45_49_SUM", "AGE_50_54_SUM", "AGE_55_59_SUM", "AGE_60_64_SUM", "AGE_65_69_SUM", "AGE_70_74_SUM", "AGE_75_79_SUM", "AGE_80_84_SUM", "AGE_85_89_SUM", "AGE_90_OVER_SUM", "FCE_DAY", "FCE_BED_DAYS", "SES_EMERGENCY_NDC_ZEPIDUR", "SES_ELECTIVE_NDC_ZEPIDUR", "SES_OTHER_NDC_ZEPIDUR"}})),
+				    DataRows = Table.SelectRows(Named, each [org_code] <> "" and [FCE_SUM] <> "" and Text.Start([org_code], 1) <> "*"
+				        and not Text.StartsWith([org_code], "Hospital provider")),
+				    Org = Table.TransformColumns(DataRows, {{"org_code", each if _ = "Total" then "ENGLAND" else Text.Trim(_), type text}}),
+				    Kept = Table.RemoveColumns(Org, {"org_description", "c3", "c4", "c5", "c6", "c7"}),
+				    Long = Table.UnpivotOtherColumns(Kept, {"org_code"}, "measure_code", "source_text"),
+				    Value = Table.AddColumn(Long, "value", each fnToNumber([source_text]), type nullable number),
+				    Suppressed = Table.AddColumn(Value, "is_suppressed", each Text.Trim([source_text]) = "*", type logical),
+				    Final = Table.SelectColumns(Suppressed, {"org_code", "measure_code", "value", "is_suppressed"}),
+				    Typed = Table.TransformColumnTypes(Final, {{"measure_code", type text}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

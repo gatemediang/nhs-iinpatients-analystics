@@ -1,0 +1,96 @@
+/// ICD-10 primary diagnosis codes found in the diagnoses file, mapped to chapter by code range.
+table dim_icd10
+	lineageTag: b2404515-f96c-5a2d-9572-9b4648122096
+
+	/// Key to fact_diagnosis.
+	column icd10_key
+		dataType: string
+		isHidden
+		lineageTag: ad41f690-e529-5484-a0e4-04656e155a2c
+		summarizeBy: none
+		sourceColumn: icd10_key
+
+		annotation SummarizationSetBy = User
+
+	/// ICD-10 code as published.
+	column icd10_code
+		dataType: string
+		lineageTag: 401c4b80-c78b-534f-99c9-f6d812944ebd
+		summarizeBy: none
+		sourceColumn: icd10_code
+
+		annotation SummarizationSetBy = User
+
+	/// 3-character or 4-character.
+	column code_level
+		dataType: string
+		lineageTag: 9647154b-f230-53a7-b250-eb62e0b870a5
+		summarizeBy: none
+		sourceColumn: code_level
+
+		annotation SummarizationSetBy = User
+
+	/// 3-character code.
+	column icd10_3char
+		dataType: string
+		lineageTag: c8706ce6-fb70-534b-b218-349ae3a55792
+		summarizeBy: none
+		sourceColumn: icd10_3char
+
+		annotation SummarizationSetBy = User
+
+	/// Chapter code range, e.g. C00_D48.
+	column chapter_code
+		dataType: string
+		isHidden
+		lineageTag: f1e44d62-cb4c-5190-8a95-7613e63fda8f
+		summarizeBy: none
+		sourceColumn: chapter_code
+
+		annotation SummarizationSetBy = User
+
+	/// ICD-10 chapter short name.
+	column icd10_chapter
+		dataType: string
+		lineageTag: 389bbe1a-fe0b-5c4b-ad0a-0650cadfff90
+		summarizeBy: none
+		sourceColumn: icd10_chapter
+		sortByColumn: icd10_chapter_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Sort order.
+	column icd10_chapter_sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 4fb4cf04-d6b3-539c-87d8-4dcb7fde12b0
+		summarizeBy: none
+		sourceColumn: icd10_chapter_sort
+
+		annotation SummarizationSetBy = User
+
+	partition dim_icd10 = m
+		mode: import
+		source =
+				let
+				    Source = fnGetCsv("hosp-epis-stat-admi-diag-2024-25.csv", null),
+				    Keys = Table.Distinct(Table.SelectColumns(Source, {"Category", "Code"})),
+				    Key = Table.AddColumn(Keys, "icd10_key", each Text.Trim([Category]) & "|" & Text.Trim([Code]), type text),
+				    Level = Table.AddColumn(Key, "code_level", each if [Category] = "DIAG_3_01" then "3-character" else "4-character", type text),
+				    Code3 = Table.AddColumn(Level, "icd10_3char", each Text.Start(Text.Trim([Code]), 3), type text),
+				    Chapters = Table.Buffer(fnGetCsv("reference/icd10_chapters.csv", null)),
+				    Match = Table.AddColumn(Code3, "chapter", each
+				        let c = [icd10_3char], hit = Table.SelectRows(Chapters, (r) => c >= r[code_from] and c <= r[code_to])
+				        in if Table.RowCount(hit) = 0 then null else hit{0}),
+				    Expanded = Table.ExpandRecordColumn(Match, "chapter", {"chapter_code", "chapter_short_name", "chapter_sort"}, {"chapter_code", "icd10_chapter", "icd10_chapter_sort"}),
+				    Chapter = Table.ReplaceValue(Expanded, null, "Not mapped", Replacer.ReplaceValue, {"icd10_chapter"}),
+				    Sort = Table.ReplaceValue(Chapter, null, "99", Replacer.ReplaceValue, {"icd10_chapter_sort"}),
+				    Renamed = Table.RenameColumns(Sort, {{"Code", "icd10_code"}}),
+				    Final = Table.SelectColumns(Renamed, {"icd10_key", "icd10_code", "code_level", "icd10_3char", "chapter_code", "icd10_chapter", "icd10_chapter_sort"}),
+				    Typed = Table.TransformColumnTypes(Final, {{"icd10_code", type text}, {"chapter_code", type text}, {"icd10_chapter", type text}, {"icd10_chapter_sort", Int64.Type}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

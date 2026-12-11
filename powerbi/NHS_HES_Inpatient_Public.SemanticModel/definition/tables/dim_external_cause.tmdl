@@ -1,0 +1,46 @@
+/// First external cause groups for finished admission episodes (planning file).
+table dim_external_cause
+	lineageTag: f716505f-f94f-5b62-8f1f-dc0a4eccf12c
+
+	/// HES measure code.
+	column measure_code
+		dataType: string
+		isHidden
+		lineageTag: 970cfb2d-f836-5eb7-a7cc-a7e4f72f2a09
+		summarizeBy: none
+		sourceColumn: measure_code
+
+		annotation SummarizationSetBy = User
+
+	/// External cause group.
+	column external_cause
+		dataType: string
+		lineageTag: 62ba09af-9fa6-5b86-a28c-1a183e396990
+		summarizeBy: none
+		sourceColumn: external_cause
+		sortByColumn: sort_order
+
+		annotation SummarizationSetBy = User
+
+	/// Sort order.
+	column sort_order
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 090c972f-214d-506c-9133-55e118c8827b
+		summarizeBy: none
+		sourceColumn: sort_order
+
+		annotation SummarizationSetBy = User
+
+	partition dim_external_cause = m
+		mode: import
+		source =
+				let
+				    Source = fnGetCsv("reference/external_causes.csv", null),
+				    Typed = Table.TransformColumnTypes(Source, {{"measure_code", type text}, {"external_cause", type text}, {"sort_order", Int64.Type}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

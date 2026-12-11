@@ -1,0 +1,100 @@
+/// ICD-10 chapters used for primary-diagnosis admissions in the planning file (data/reference/icd10_chapters.csv).
+table dim_diagnosis_chapter
+	lineageTag: 7df60bed-f3c8-501f-88fd-6a38e0cfea08
+
+	/// HES measure code, e.g. C00_D48.
+	column measure_code
+		dataType: string
+		isHidden
+		lineageTag: f66e2f69-a1ef-508e-856b-181cb8adc513
+		summarizeBy: none
+		sourceColumn: measure_code
+
+		annotation SummarizationSetBy = User
+
+	/// ICD-10 chapter number (Roman).
+	column chapter_number
+		dataType: string
+		lineageTag: 16205b80-9716-5889-b737-8c3ebc7ef07f
+		summarizeBy: none
+		sourceColumn: chapter_number
+		sortByColumn: chapter_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Sort order.
+	column chapter_sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 9161f91a-a861-57a2-b1d5-11b46a95a7ab
+		summarizeBy: none
+		sourceColumn: chapter_sort
+
+		annotation SummarizationSetBy = User
+
+	/// ICD-10 chapter title.
+	column chapter_name
+		dataType: string
+		lineageTag: d6884633-722e-5bbe-8851-f71e756e01da
+		summarizeBy: none
+		sourceColumn: chapter_name
+		sortByColumn: chapter_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Short chapter name.
+	column chapter_short_name
+		dataType: string
+		lineageTag: 07178719-7745-51a0-987c-772dacfb4a72
+		summarizeBy: none
+		sourceColumn: chapter_short_name
+		sortByColumn: chapter_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Short name with code range.
+	column chapter_label
+		dataType: string
+		lineageTag: e0cb33fc-ce40-576d-b14e-b1515c54cd4e
+		summarizeBy: none
+		sourceColumn: chapter_label
+		sortByColumn: chapter_sort
+
+		annotation SummarizationSetBy = User
+
+	/// First code in the chapter.
+	column code_from
+		dataType: string
+		isHidden
+		lineageTag: 28032464-98c7-5f81-8e6c-622211ca20c2
+		summarizeBy: none
+		sourceColumn: code_from
+
+		annotation SummarizationSetBy = User
+
+	/// Last code in the chapter.
+	column code_to
+		dataType: string
+		isHidden
+		lineageTag: 623dd1f3-1bb7-51ee-af9c-2c73aeeb55ba
+		summarizeBy: none
+		sourceColumn: code_to
+
+		annotation SummarizationSetBy = User
+
+	partition dim_diagnosis_chapter = m
+		mode: import
+		source =
+				let
+				    Seed = fnGetCsv("reference/icd10_chapters.csv", null),
+				    Code = Table.AddColumn(Seed, "measure_code", each Text.Upper([chapter_code]), type text),
+				    Label = Table.AddColumn(Code, "chapter_label", each [chapter_short_name] & " (" & [code_from] & "-" & [code_to] & ")", type text),
+				    Final = Table.SelectColumns(Label, {"measure_code", "chapter_number", "chapter_sort", "chapter_name", "chapter_short_name", "chapter_label", "code_from", "code_to"}),
+				    Typed = Table.TransformColumnTypes(Final, {{"chapter_number", type text}, {"chapter_sort", Int64.Type}, {"chapter_name", type text},
+				        {"chapter_short_name", type text}, {"code_from", type text}, {"code_to", type text}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

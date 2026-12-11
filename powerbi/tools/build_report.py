@@ -11,7 +11,10 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RPT = ROOT / "NHS_HES_Inpatient.Report"
+# --public builds the same report bound to the public model (no RLS), for Publish to web.
+PUBLIC = "--public" in __import__("sys").argv
+NAME = "NHS_HES_Inpatient_Public" if PUBLIC else "NHS_HES_Inpatient"
+RPT = ROOT / f"{NAME}.Report"
 DEF = RPT / "definition"
 SCHEMA = "https://developer.microsoft.com/json-schemas/fabric/item/report/definition"
 V_VISUAL, V_PAGE, V_REPORT = "2.10.0", "2.1.0", "3.1.0"
@@ -518,7 +521,8 @@ p.add(textbox([
     [("Star schema: 5 fact tables (planning, other breakdowns, procedures, diagnoses, provider table) and conformed dimensions for organisation, measure, wait band, age band, IMD, ethnicity, specialty, ICD-10 and OPCS-4. Measure codes are standardised to upper case; '*' suppression becomes null with an is_suppressed flag.", B)],
     [("Provider regions come from the NHS ODS trust list. Independent sector sites are left as 'Independent sector / unmapped' rather than guessed.", B)],
     [("Every measure lives in _Measures with a description and format string. One helper decides whether a measure reads the England, region or provider rows, so published levels are never added together.", B)],
-    [("Governance: row-level security role Region Manager (dynamic, by user sign-in); 26 data quality checks reproduce the brief's control totals.", B)],
+    [(("Governance: this is the public copy for Publish to web, so it has no row-level security. The governed model in the repo (NHS_HES_Inpatient) has a dynamic Region Manager role keyed on user sign-in. 26 data quality checks reproduce the brief's control totals.")
+      if PUBLIC else "Governance: row-level security role Region Manager (dynamic, by user sign-in); 26 data quality checks reproduce the brief's control totals.", B)],
 ]), 16, 72, 616, 610)
 p.add(textbox([
     [("Definitions and limitations", HD)],
@@ -598,7 +602,7 @@ def dump(path: Path, obj):
 def main():
     if DEF.exists():
         shutil.rmtree(DEF)
-    dump(RPT / "definition.pbir", {"version": "4.0", "datasetReference": {"byPath": {"path": "../NHS_HES_Inpatient.SemanticModel"}}})
+    dump(RPT / "definition.pbir", {"version": "4.0", "datasetReference": {"byPath": {"path": f"../{NAME}.SemanticModel"}}})
     dump(DEF / "version.json", {"$schema": f"{SCHEMA}/versionMetadata/1.0.0/schema.json", "version": "2.0.0"})
     theme_ver = {"visual": V_VISUAL, "page": V_PAGE, "report": V_REPORT}
     dump(DEF / "report.json", {
@@ -625,8 +629,8 @@ def main():
         dump(DEF / "pages" / pg.name / "page.json", page)
         for v in pg.visuals:
             dump(DEF / "pages" / pg.name / "visuals" / v["name"] / "visual.json", v)
-    dump(ROOT / "NHS_HES_Inpatient.pbip", {"$schema": "https://developer.microsoft.com/json-schemas/fabric/pbip/pbipProperties/1.0.0/schema.json",
-                                          "version": "1.0", "artifacts": [{"report": {"path": "NHS_HES_Inpatient.Report"}}],
+    dump(ROOT / f"{NAME}.pbip", {"$schema": "https://developer.microsoft.com/json-schemas/fabric/pbip/pbipProperties/1.0.0/schema.json",
+                                          "version": "1.0", "artifacts": [{"report": {"path": f"{NAME}.Report"}}],
                                           "settings": {"enableAutoRecovery": True}})
     print(f"pages {len(PAGES)}, visuals {sum(len(pg.visuals) for pg in PAGES)}")
 

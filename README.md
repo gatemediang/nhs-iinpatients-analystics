@@ -53,6 +53,7 @@ The Power BI version of the [web report](https://gatemediang.github.io/nhs-iinpa
 | `powerbi/NHS_HES_Inpatient.pbip` | Open this in Power BI Desktop |
 | `powerbi/NHS_HES_Inpatient.SemanticModel/` | TMDL model: tables, Power Query, relationships, measures, RLS role |
 | `powerbi/NHS_HES_Inpatient.Report/` | PBIR report: 12 pages, one JSON file per visual |
+| `powerbi/NHS_HES_Inpatient_Public.pbip` | Public copy: the same report and model without the RLS role, because Power BI blocks Publish to web for models with RLS. Built with `--public` |
 | `powerbi/theme/nhs-theme.json` | NHS Identity colour theme |
 | `powerbi/tools/build_model.py`, `build_report.py` | Python generators that write the model and report (re-run after editing) |
 | `data/reference/` | Lookup tables: NHS ODS trust list (provider to region), main specialty codes, ICD-10 and OPCS-4 chapters, measure catalogue, band lookups |
@@ -82,6 +83,8 @@ The Power BI version of the [web report](https://gatemediang.github.io/nhs-iinpa
 | Data Quality | Control totals, completeness, suppression, provider table reconciliation |
 | Methodology and Limitations | Definitions, caveats and sources |
 | Provider Detail (drill-through) | Right-click any provider > Drill through |
+
+**Two versions.** `NHS_HES_Inpatient` is the governed version with row-level security, for sharing inside the tenant. `NHS_HES_Inpatient_Public` is identical but has no RLS role, so it can be shared as a public Publish to web link. Run `python build_model.py --public` and `python build_report.py --public` to rebuild it.
 
 **Changes from the earlier measure list.** These were changed on purpose:
 - *Long Wait Severity Score* was dropped because it has no published definition.

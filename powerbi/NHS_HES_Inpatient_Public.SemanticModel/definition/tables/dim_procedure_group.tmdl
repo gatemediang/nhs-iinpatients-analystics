@@ -1,0 +1,70 @@
+/// Planning-file procedure groups (MEASURE_TYPE 'FCE procedure'), which correspond to OPCS-4 chapters. This is the only procedure split available by provider.
+table dim_procedure_group
+	lineageTag: 508980df-adad-5be5-889d-025b8b5b7dee
+
+	/// HES measure code, e.g. EYE_SUM.
+	column measure_code
+		dataType: string
+		isHidden
+		lineageTag: c25a58e8-ee14-5f12-9cac-7154b3edc843
+		summarizeBy: none
+		sourceColumn: measure_code
+
+		annotation SummarizationSetBy = User
+
+	/// OPCS-4 chapter letter.
+	column chapter_letter
+		dataType: string
+		lineageTag: e6c2194c-c81e-5875-b188-cc2d63a796d3
+		summarizeBy: none
+		sourceColumn: chapter_letter
+
+		annotation SummarizationSetBy = User
+
+	/// OPCS-4 chapter name.
+	column procedure_group
+		dataType: string
+		lineageTag: ef9dfe7e-6ccf-5b26-baab-3a61bc9fe880
+		summarizeBy: none
+		sourceColumn: procedure_group
+		sortByColumn: procedure_group_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Sort order.
+	column procedure_group_sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 261db018-07b9-551f-a278-39a41ab8e200
+		summarizeBy: none
+		sourceColumn: procedure_group_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Chapter name with letter.
+	column procedure_group_label
+		dataType: string
+		lineageTag: 4fd11682-c170-53a4-be5d-a6f5e9aabbcf
+		summarizeBy: none
+		sourceColumn: procedure_group_label
+		sortByColumn: procedure_group_sort
+
+		annotation SummarizationSetBy = User
+
+	partition dim_procedure_group = m
+		mode: import
+		source =
+				let
+				    Seed = Table.SelectRows(fnGetCsv("reference/opcs4_chapters.csv", null), each [hes_procedure_group_code] <> ""),
+				    Groups = Table.SelectColumns(Seed, {"hes_procedure_group_code", "chapter_letter", "chapter_name", "chapter_sort"}),
+				    NoProc = #table({"hes_procedure_group_code", "chapter_letter", "chapter_name", "chapter_sort"}, {{"NO_PROCEDURE_SUM", "-", "No procedure recorded", "99"}}),
+				    All = Table.Combine({Groups, NoProc}),
+				    Renamed = Table.RenameColumns(All, {{"hes_procedure_group_code", "measure_code"}, {"chapter_name", "procedure_group"}, {"chapter_sort", "procedure_group_sort"}}),
+				    Label = Table.AddColumn(Renamed, "procedure_group_label", each if [chapter_letter] = "-" then [procedure_group] else [procedure_group] & " (" & [chapter_letter] & ")", type text),
+				    Typed = Table.TransformColumnTypes(Label, {{"measure_code", type text}, {"chapter_letter", type text}, {"procedure_group", type text}, {"procedure_group_sort", Int64.Type}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,186 @@
+/// One row per organisation in the planning file: England, regions, Wales and providers. Provider regions come from the NHS ODS trust list (data/reference/ods_trusts.csv); providers with no ODS match, mostly independent sector sites, are 'Independent sector / unmapped' rather than guessed.
+table dim_organisation
+	lineageTag: 7cda395f-b85c-5d56-9e53-54fc8440ffbf
+
+	/// Organisation code as published by NHS England (keeps the -X suffix, e.g. RJ1-X).
+	column org_code
+		dataType: string
+		lineageTag: 5c59cd09-54a7-5c5a-9b4f-c88fdacce132
+		summarizeBy: none
+		sourceColumn: org_code
+
+		annotation SummarizationSetBy = User
+
+	/// Organisation code with the -X suffix removed, for joins to NHS ODS reference data.
+	column org_code_clean
+		dataType: string
+		isHidden
+		lineageTag: 360e3d9b-6352-52e4-9afc-9d4123675542
+		summarizeBy: none
+		sourceColumn: org_code_clean
+
+		annotation SummarizationSetBy = User
+
+	/// Organisation name in proper case.
+	column org_name
+		dataType: string
+		lineageTag: f768bb0d-9469-501e-9fad-d1f9edae8811
+		summarizeBy: none
+		sourceColumn: org_name
+
+		annotation SummarizationSetBy = User
+
+	/// Organisation name with code, for tables and slicers.
+	column org_label
+		dataType: string
+		lineageTag: 6d56d565-e72f-5da2-897d-10337b39e000
+		summarizeBy: none
+		sourceColumn: org_label
+
+		annotation SummarizationSetBy = User
+
+	/// ENGLAND, REGION or PROVIDER.
+	column org_level
+		dataType: string
+		lineageTag: ecdaf795-95d4-5d02-b6fe-777f65e8de49
+		summarizeBy: none
+		sourceColumn: org_level
+		sortByColumn: org_level_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Sort order for org_level.
+	column org_level_sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 890b6539-4698-5350-a1bd-579fd9491371
+		summarizeBy: none
+		sourceColumn: org_level_sort
+
+		annotation SummarizationSetBy = User
+
+	/// England, NHS England commissioning region, Wales (region level), NHS provider or Independent sector provider.
+	column organisation_type
+		dataType: string
+		lineageTag: 78cde780-e784-5496-878e-d934aa2a94b8
+		summarizeBy: none
+		sourceColumn: organisation_type
+
+		annotation SummarizationSetBy = User
+
+	/// NHS England region code (Y56-Y63). ENGLAND for the national row, Q99 for Wales, UNMAPPED when the provider has no ODS region.
+	column region_code
+		dataType: string
+		lineageTag: ebf5290b-fd64-5136-8134-778cad2805c4
+		summarizeBy: none
+		sourceColumn: region_code
+
+		annotation SummarizationSetBy = User
+
+	/// NHS England commissioning region. Wales is shown separately and excluded from regional comparisons. Unmapped providers are 'Independent sector / unmapped'.
+	column region_name
+		dataType: string
+		lineageTag: 9a6cd0c5-59a3-5b7a-818f-0bdd83557e5d
+		summarizeBy: none
+		sourceColumn: region_name
+
+		annotation SummarizationSetBy = User
+
+	/// TRUE for 5-character provider codes, which are mostly independent sector sites.
+	column is_independent_sector
+		dataType: boolean
+		lineageTag: dfe63bef-6235-5d2e-b223-6817cf41a8bc
+		summarizeBy: none
+		sourceColumn: is_independent_sector
+
+		annotation SummarizationSetBy = User
+
+	/// TRUE for Q99 Wales, published at region level but not an English commissioning region.
+	column is_wales
+		dataType: boolean
+		lineageTag: bb950560-f068-5dfc-ad04-530affbaa8c8
+		summarizeBy: none
+		sourceColumn: is_wales
+
+		annotation SummarizationSetBy = User
+
+	/// Provider grouping for benchmarking: CHEC, SpaMedica, Optegra, Newmedica, Other independent sector, NHS trust, Other NHS (no ODS region). 'Not a provider' for England and region rows.
+	column provider_group
+		dataType: string
+		lineageTag: 9ddae676-4376-5156-98a3-36aac80f61a4
+		summarizeBy: none
+		sourceColumn: provider_group
+
+		annotation SummarizationSetBy = User
+
+	/// TRUE for the 27 CHEC sites (provider names starting 'CHEC ').
+	column is_chec_site
+		dataType: boolean
+		lineageTag: b3c78157-8c53-56ee-9360-02d34774aa5d
+		summarizeBy: none
+		sourceColumn: is_chec_site
+
+		annotation SummarizationSetBy = User
+
+	partition dim_organisation = m
+		mode: import
+		source =
+				let
+				    Source = fnGetCsv("hosp-epis-stat-admi-pla-2024-25.csv", null),
+				    Orgs = Table.Distinct(Table.SelectColumns(Source, {"ORG_LEVEL", "ORG_CODE", "ORG_DESCRIPTION"}), {"ORG_CODE"}),
+				    Ods = Table.SelectColumns(fnGetCsv("reference/ods_trusts.csv", null), {"trust_code", "region_code"}),
+				    Regions = Table.SelectRows(Orgs, each [ORG_LEVEL] = "REGION"),
+				    RegionNames = Table.AddColumn(Regions, "region_name", each
+				        if [ORG_CODE] = "Q99" then "Wales"
+				        else fnProperCase(Text.Replace([ORG_DESCRIPTION], " COMMISSIONING REGION", "")), type text),
+				    RegionLookup = Table.SelectColumns(RegionNames, {"ORG_CODE", "region_name"}),
+				    Clean = Table.AddColumn(Orgs, "org_code_clean", each Text.Replace([ORG_CODE], "-X", ""), type text),
+				    WithOds = Table.NestedJoin(Clean, {"org_code_clean"}, Ods, {"trust_code"}, "ods", JoinKind.LeftOuter),
+				    OdsRegion = Table.ExpandTableColumn(WithOds, "ods", {"region_code"}, {"ods_region_code"}),
+				    RegionCode = Table.AddColumn(OdsRegion, "region_code", each
+				        if [ORG_LEVEL] = "ENGLAND" then "ENGLAND"
+				        else if [ORG_LEVEL] = "REGION" then [ORG_CODE]
+				        else if [ods_region_code] <> null and [ods_region_code] <> "" then [ods_region_code]
+				        else "UNMAPPED", type text),
+				    WithRegionName = Table.NestedJoin(RegionCode, {"region_code"}, RegionLookup, {"ORG_CODE"}, "r", JoinKind.LeftOuter),
+				    RegionName = Table.ExpandTableColumn(WithRegionName, "r", {"region_name"}),
+				    RegionFinal = Table.AddColumn(RegionName, "region_name_final", each
+				        if [region_code] = "ENGLAND" then "England"
+				        else if [region_code] = "UNMAPPED" then "Independent sector / unmapped"
+				        else [region_name], type text),
+				    Name = Table.AddColumn(RegionFinal, "org_name", each
+				        if [ORG_LEVEL] = "ENGLAND" then "England"
+				        else if [ORG_LEVEL] = "REGION" then [region_name_final]
+				        else fnProperCase([ORG_DESCRIPTION]), type text),
+				    Upper = Table.AddColumn(Name, "u", each Text.Upper([ORG_DESCRIPTION]), type text),
+				    Independent = Table.AddColumn(Upper, "is_independent_sector", each [ORG_LEVEL] = "PROVIDER" and Text.Length([org_code_clean]) = 5, type logical),
+				    Group = Table.AddColumn(Independent, "provider_group", each
+				        if [ORG_LEVEL] <> "PROVIDER" then "Not a provider"
+				        else if Text.StartsWith([u], "CHEC ") then "CHEC"
+				        else if Text.Contains([u], "SPAMEDICA") then "SpaMedica"
+				        else if Text.Contains([u], "OPTEGRA") then "Optegra"
+				        else if Text.Contains([u], "NEWMEDICA") then "Newmedica"
+				        else if [is_independent_sector] then "Other independent sector"
+				        else if [region_code] <> "UNMAPPED" then "NHS trust"
+				        else "Other NHS (no ODS region)", type text),
+				    OrgType = Table.AddColumn(Group, "organisation_type", each
+				        if [ORG_LEVEL] = "ENGLAND" then "England"
+				        else if [ORG_CODE] = "Q99" then "Wales (region level)"
+				        else if [ORG_LEVEL] = "REGION" then "NHS England commissioning region"
+				        else if [is_independent_sector] then "Independent sector provider"
+				        else "NHS provider", type text),
+				    Wales = Table.AddColumn(OrgType, "is_wales", each [ORG_CODE] = "Q99", type logical),
+				    Chec = Table.AddColumn(Wales, "is_chec_site", each [provider_group] = "CHEC", type logical),
+				    LevelSort = Table.AddColumn(Chec, "org_level_sort", each
+				        if [ORG_LEVEL] = "ENGLAND" then 1 else if [ORG_LEVEL] = "REGION" then 2 else 3, Int64.Type),
+				    Label = Table.AddColumn(LevelSort, "org_label", each [org_name] & " (" & [ORG_CODE] & ")", type text),
+				    Renamed = Table.RenameColumns(Label, {{"ORG_LEVEL", "org_level"}, {"ORG_CODE", "org_code"}}),
+				    Final = Table.SelectColumns(Renamed, {"org_code", "org_code_clean", "org_name", "org_label", "org_level", "org_level_sort",
+				        "organisation_type", "region_code", "region_name_final", "is_independent_sector", "is_wales", "provider_group", "is_chec_site"}),
+				    Out = Table.RenameColumns(Final, {{"region_name_final", "region_name"}})
+				in
+				    Out
+
+	annotation PBI_ResultType = Table
+

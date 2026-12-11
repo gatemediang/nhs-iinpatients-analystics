@@ -1,0 +1,80 @@
+/// OPCS-4 main procedure codes found in the procedures file, with chapter. Code descriptions are not included because no verified source is held in the repo.
+table dim_opcs
+	lineageTag: 1207c963-b2c9-5533-9416-410e88a92d99
+
+	/// Key to fact_procedure.
+	column opcs_key
+		dataType: string
+		isHidden
+		lineageTag: 4c2108aa-671b-583b-a6eb-c49c91a12f12
+		summarizeBy: none
+		sourceColumn: opcs_key
+
+		annotation SummarizationSetBy = User
+
+	/// OPCS-4 code; '-' means no procedure, '&' not known.
+	column opcs_code
+		dataType: string
+		lineageTag: 331e7d54-ffaa-5a42-a714-de2757ee196a
+		summarizeBy: none
+		sourceColumn: opcs_code
+
+		annotation SummarizationSetBy = User
+
+	/// 3-character or 4-character.
+	column code_level
+		dataType: string
+		lineageTag: 8d143540-fa5c-5879-b0fb-053ceb3c2917
+		summarizeBy: none
+		sourceColumn: code_level
+
+		annotation SummarizationSetBy = User
+
+	/// 3-character code.
+	column opcs_3char
+		dataType: string
+		lineageTag: 7ead49ba-227f-53cb-a25c-41dd9f831949
+		summarizeBy: none
+		sourceColumn: opcs_3char
+
+		annotation SummarizationSetBy = User
+
+	/// OPCS-4 chapter letter.
+	column chapter_letter
+		dataType: string
+		lineageTag: 49483b21-1808-54df-9279-5a2791644fda
+		summarizeBy: none
+		sourceColumn: chapter_letter
+
+		annotation SummarizationSetBy = User
+
+	/// OPCS-4 chapter name.
+	column opcs_chapter
+		dataType: string
+		lineageTag: c3909453-794b-529f-a758-91f03fd8575c
+		summarizeBy: none
+		sourceColumn: opcs_chapter
+
+		annotation SummarizationSetBy = User
+
+	partition dim_opcs = m
+		mode: import
+		source =
+				let
+				    Source = fnGetCsv("hosp-epis-stat-admi-proc-2024-25.csv", null),
+				    Keys = Table.Distinct(Table.SelectColumns(Source, {"Category", "Code"})),
+				    Key = Table.AddColumn(Keys, "opcs_key", each Text.Trim([Category]) & "|" & Text.Trim([Code]), type text),
+				    Level = Table.AddColumn(Key, "code_level", each if [Category] = "OPERTN_3_01" then "3-character" else "4-character", type text),
+				    Code3 = Table.AddColumn(Level, "opcs_3char", each if [Code] = "-" or [Code] = "&" then [Code] else Text.Start([Code], 3), type text),
+				    Letter = Table.AddColumn(Code3, "chapter_letter", each if [Code] = "-" or [Code] = "&" then null else Text.Start([Code], 1), type text),
+				    Seed = Table.SelectColumns(fnGetCsv("reference/opcs4_chapters.csv", null), {"chapter_letter", "chapter_name"}),
+				    Joined = Table.ExpandTableColumn(Table.NestedJoin(Letter, {"chapter_letter"}, Seed, {"chapter_letter"}, "c", JoinKind.LeftOuter), "c", {"chapter_name"}, {"opcs_chapter"}),
+				    Chapter = Table.ReplaceValue(Joined, each [opcs_chapter], each if [Code] = "-" then "No procedure recorded" else if [Code] = "&" then "Not known" else [opcs_chapter], Replacer.ReplaceValue, {"opcs_chapter"}),
+				    Renamed = Table.RenameColumns(Chapter, {{"Code", "opcs_code"}}),
+				    Final = Table.SelectColumns(Renamed, {"opcs_key", "opcs_code", "code_level", "opcs_3char", "chapter_letter", "opcs_chapter"}),
+				    Typed = Table.TransformColumnTypes(Final, {{"opcs_code", type text}, {"opcs_chapter", type text}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

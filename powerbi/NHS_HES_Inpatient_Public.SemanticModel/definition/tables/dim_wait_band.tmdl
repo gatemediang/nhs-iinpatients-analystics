@@ -1,0 +1,101 @@
+/// The eight HES time-waited bands. They count elective admissions during the year by how long the patient waited from decision to admit. They are completed waits, not the current waiting list.
+table dim_wait_band
+	lineageTag: 5474db5c-dcbe-52c3-b0d1-aff5e40ae556
+
+	/// HES measure code for the band.
+	column measure_code
+		dataType: string
+		isHidden
+		lineageTag: f2e86a2b-ebf3-54df-b107-32a06b25466c
+		summarizeBy: none
+		sourceColumn: measure_code
+
+		annotation SummarizationSetBy = User
+
+	/// Wait band label.
+	column wait_band
+		dataType: string
+		lineageTag: 51d4511c-2f91-5b2c-b9df-83fa5b816364
+		summarizeBy: none
+		sourceColumn: wait_band
+		sortByColumn: wait_band_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Sort order for wait_band.
+	column wait_band_sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 3da0feb4-ce44-52d9-97dd-726aadae1682
+		summarizeBy: none
+		sourceColumn: wait_band_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Lower bound of the band in months.
+	column months_lower
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 99639d82-cf3c-51ca-b50b-02980097125a
+		summarizeBy: none
+		sourceColumn: months_lower
+
+		annotation SummarizationSetBy = User
+
+	/// Upper bound of the band in months (blank for 18 months plus).
+	column months_upper
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: aceeb497-c256-5f66-97e9-c4947da7214c
+		summarizeBy: none
+		sourceColumn: months_upper
+
+		annotation SummarizationSetBy = User
+
+	/// Six-band grouping used on the website (1-3 and 6-12 months combined).
+	column wait_band_group
+		dataType: string
+		lineageTag: 499eade6-4646-5160-8f17-c7c059bac38b
+		summarizeBy: none
+		sourceColumn: wait_band_group
+		sortByColumn: wait_band_group_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Sort order for wait_band_group.
+	column wait_band_group_sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 2e240bfc-e87f-5288-860a-5d3ff92aecdb
+		summarizeBy: none
+		sourceColumn: wait_band_group_sort
+
+		annotation SummarizationSetBy = User
+
+	/// TRUE for bands of 6 months or more.
+	column is_long_wait_6m_plus
+		dataType: boolean
+		lineageTag: 7d5470a9-a7b3-5ab6-8ed8-061281e87638
+		summarizeBy: none
+		sourceColumn: is_long_wait_6m_plus
+
+		annotation SummarizationSetBy = User
+
+	partition dim_wait_band = m
+		mode: import
+		source =
+				let
+				    Source = fnGetCsv("reference/wait_bands.csv", null),
+				    Typed = Table.TransformColumnTypes(Source, {{"measure_code", type text}, {"wait_band", type text}, {"wait_band_sort", Int64.Type},
+				        {"months_lower", Int64.Type}, {"months_upper", Int64.Type}, {"wait_band_group", type text}, {"wait_band_group_sort", Int64.Type},
+				        {"is_long_wait_6m_plus", type text}}),
+				    Flag = Table.TransformColumns(Typed, {{"is_long_wait_6m_plus", each _ = "Y", type logical}})
+				in
+				    Flag
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,19 @@
+/// What-if parameter for the Elective Long Waits page: illustrative percentage reduction in 18 months plus waits (0 to 50%).
+table 'Scenario Reduction'
+	lineageTag: 6b54c91e-aa00-5ef5-bcbe-fdf0ea024d97
+
+	column 'Scenario Reduction'
+		dataType: int64
+		formatString: 0
+		lineageTag: d3ae4e8e-1bdf-5d5c-8fd2-db55ad962c1e
+		summarizeBy: none
+		sourceColumn: [Value]
+
+		annotation SummarizationSetBy = User
+
+	partition 'Scenario Reduction' = calculated
+		mode: import
+		source = GENERATESERIES ( 0, 50, 5 )
+
+	annotation PBI_Id = 6d99e385af755035a042e60983562d36
+

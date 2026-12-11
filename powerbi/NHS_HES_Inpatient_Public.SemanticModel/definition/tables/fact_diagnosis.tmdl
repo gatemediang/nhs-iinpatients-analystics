@@ -1,0 +1,60 @@
+/// Diagnoses file (hosp-epis-stat-admi-diag). England only, by ICD-10 primary diagnosis at 3 and 4 characters.
+table fact_diagnosis
+	lineageTag: 6eeffee4-9eb4-55d3-b110-a13bc0cb8cc4
+
+	/// Category|code. Joins to dim_icd10.
+	column icd10_key
+		dataType: string
+		isHidden
+		lineageTag: 7eabfcdb-3b96-5a9b-8c34-9b22b721308b
+		summarizeBy: none
+		sourceColumn: icd10_key
+
+		annotation SummarizationSetBy = User
+
+	/// Standardised HES measure code.
+	column measure_code
+		dataType: string
+		isHidden
+		lineageTag: 100f31b2-6dd9-5080-967e-d53b9052b819
+		summarizeBy: none
+		sourceColumn: measure_code
+
+		annotation SummarizationSetBy = User
+
+	/// Published value; null when suppressed.
+	column value
+		dataType: double
+		isHidden
+		formatString: #,##0.00
+		lineageTag: bd9bfb0c-d281-5280-8c98-b06c66d3913e
+		summarizeBy: sum
+		sourceColumn: value
+
+		annotation SummarizationSetBy = User
+
+	/// TRUE when suppressed by NHS England.
+	column is_suppressed
+		dataType: boolean
+		isHidden
+		lineageTag: bc597f3f-70c4-56f7-bcd7-e7006a3d7d50
+		summarizeBy: none
+		sourceColumn: is_suppressed
+
+		annotation SummarizationSetBy = User
+
+	partition fact_diagnosis = m
+		mode: import
+		source =
+				let
+				    Source = fnGetCsv("hosp-epis-stat-admi-diag-2024-25.csv", null),
+				    Key = Table.AddColumn(Source, "icd10_key", each Text.Trim([Category]) & "|" & Text.Trim([Code]), type text),
+				    Code = Table.AddColumn(Key, "measure_code", each fnConformMeasure([Attribute]), type text),
+				    Value = Table.AddColumn(Code, "value", each fnToNumber([Value]), type nullable number),
+				    Suppressed = Table.AddColumn(Value, "is_suppressed", each Text.Trim([Value]) = "*", type logical),
+				    Final = Table.SelectColumns(Suppressed, {"icd10_key", "measure_code", "value", "is_suppressed"})
+				in
+				    Final
+
+	annotation PBI_ResultType = Table
+
