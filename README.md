@@ -38,7 +38,7 @@ This project delivers a documented Power BI analytical model built on NHS Englan
 | **Total Bed Days** | 48,360,197 |
 | **Provider organisations with published FCEs** | 573 |
 | **DAX Measures** | 130 (122 visible, in 9 display folders plus hidden helpers) |
-| **Model Tables** | 23 (6 fact, 13 dimension, 1 control-total table, 1 RLS mapping, 3 parameter tables, 1 measures table) |
+| **Model Tables** | 23 (5 fact, 12 dimension, 1 control-total table, 1 RLS mapping, 3 parameter tables, 1 measures table) |
 | **Relationships** | 19 (all single direction, many-to-one) |
 | **Report pages** | 12 (11 visible + 1 drill-through) |
 | **Data quality checks** | 26 control totals, all passing |
@@ -106,7 +106,7 @@ This model addresses three questions NHS boards and commissioners ask of inpatie
 
 ### 1. Elective Waits for Admission
 
-In 2024/25, 72,587 elective admissions in England followed a wait of more than 18 months from decision to admit. This describes completed waits, not the current waiting list: the eight wait bands sum to about 6.1 million, matching elective admissions with a valid wait recorded. The live backlog is measured by RTT incomplete pathways, which this extract does not contain (see Roadmap).
+In 2024/25, 72,587 elective admissions in England followed a wait of more than 18 months from decision to admit. This describes completed waits, not the current waiting list: the eight wait bands sum to about 6.1 million, matching elective admissions with a valid wait recorded. The live backlog is measured by RTT incomplete pathways, which this extract does not contain.
 
 Long waits are not spread evenly. The South West recorded 31,415 of the 72,587, but most of these come from a single provider (see Insight 1), so regional comparisons need provider-level drill-down before conclusions are drawn.
 
@@ -131,8 +131,8 @@ Day cases make up 38.4% of all FCEs in England (8,661,338 of 22,555,615). That f
 | Ageing demand — 27.5% of FCEs are patients aged 75+ | FCEs Aged 75 Plus measure + `dim_age_band` groupings |
 | Gender equity — female admissions 21% higher than male | Male FCEs / Female FCEs / Female % of FCEs measures |
 | Clinical pathway — 40% of FCEs have no procedure (medical burden) | No Procedure FCEs measure flagging invisible demand |
-| Disease burden — Cancer & Digestive jointly represent 27.3% of all FAEs | 7 clinical diagnosis chapter measures (ICD-10) |
-| Provider variation — 590 providers with unknown performance spread | Provider Benchmarking page: IQR outlier flag on mean wait, Emergency Admissions per 100 FCEs, Bed Days per FCE |
+| Disease burden — Cancer & Digestive jointly represent 27.2% of all FAEs | 7 clinical diagnosis chapter measures (ICD-10) |
+| Provider variation — 592 provider organisations in the planning file | Provider Benchmarking page: IQR outlier flag on mean wait, Emergency Admissions per 100 FCEs, Bed Days per FCE |
 | Emergency demand — 35.8% of all admissions are unplanned | Emergency Rate % + Zero Bed Day Emergency Spells measures |
 
 ---
@@ -154,7 +154,7 @@ Day cases make up 38.4% of all FCEs in England (8,661,338 of 22,555,615). That f
 | **Open Data Portal** | https://www.england.nhs.uk/statistics/statistical-work-areas/hospital-activity/ |
 | **CORE20PLUS5 Framework** | https://www.england.nhs.uk/about/equality/equality-hub/national-healthcare-inequalities-improvement-programme/core20plus5/ |
 | **ICD-10 Reference** | https://www.who.int/standards/classifications/classification-of-diseases |
-| **OPCS-4 Reference** | https://digital.nhs.uk/services/terminology-and-classifications/opcs-classification |
+| **OPCS-4 Reference** | https://classbrowser.nhs.uk/ (NHS Classifications Browser) |
 | **IMD Data** | https://www.gov.uk/government/statistics/english-indices-of-deprivation-2019 |
 | **Licence** | Open Government Licence v3.0 |
 
@@ -172,7 +172,7 @@ Day cases make up 38.4% of all FCEs in England (8,661,338 of 22,555,615). That f
 
 ## T-SQL Reference
 
-The full SQL implementation and query patterns are documented in [T-SQL.md](T-SQL.md). It includes the production-ready T-SQL blocks used to reproduce and extend the Power BI measures in this project.
+SQL query patterns for the same analysis are in [T-SQL.md](T-SQL.md). That file predates the Power BI build and was not re-run or reconciled against it, so treat it as a reference, not a tested implementation.
 
 ---
 
@@ -187,10 +187,10 @@ The full SQL implementation and query patterns are documented in [T-SQL.md](T-SQ
 |--------|-----------|-------------|----------------|
 | `UID` | Integer | Unique row identifier | 1, 2, 3... |
 | `ORG_LEVEL` | Text | Organisational aggregation level | `ENGLAND`, `REGION`, `PROVIDER` |
-| `REPORTING_PERIOD` | Integer | NHS financial year as 4-digit integer (YYMM format) | `2425` = FY2024/25 |
-| `ORG_CODE` | Text | NHS organisation code | `RJ1`, `Q50`, `E40000001` |
+| `REPORTING_PERIOD` | Integer | Financial year code: last two digits of each year | `2425` = FY2024/25 |
+| `ORG_CODE` | Text | NHS organisation code | `ENGLAND`, `Y56` (region), `RH8` (provider) |
 | `ORG_DESCRIPTION` | Text | Full organisation name | `LONDON COMMISSIONING REGION` |
-| `MEASURE_TYPE` | Text | Category of measure rows | `Summary`, `Time Waited LOS`, `FCE patient age`, `FCE procedure`, `FAE primary diagnosis chapter`, `FCE main specialty consultant` |
+| `MEASURE_TYPE` | Text | Category of measure rows | `Summary`, `Time Waited LOS`, `FCE patient age`, `FCE procedure`, `FAE primary diagnosis chapter`, `FAE first external cause code`, `FCE main specialty consultant` |
 | `MEASURE` | Text | Specific metric identifier (see Measure Glossary below) | `FCE_SUM`, `FAE_EMERGENCY_SUM`, `ELECDUR_CALC_Mean` |
 | `MEASURE_VALUE` | Text | Numeric value of the measure (text type — suppressed values stored as `*`) | `22555615`, `83.6`, `*` |
 | `Table_Order` | Integer | Sort order for table display | 1, 2, 3... |
@@ -203,7 +203,7 @@ The full SQL implementation and query patterns are documented in [T-SQL.md](T-SQ
 | `FCE_SUM` | Finished Consultant Episodes | Total inpatient episodes under a single consultant | Count |
 | `FAE_SUM` | Finished Admission Episodes | Total patient stays (one stay may span multiple FCEs) | Count |
 | `FCE_DAY` | Day Case FCEs | Episodes with no overnight stay | Count |
-| `FCE_ORDINARY` | Ordinary Admissions | Inpatient overnight admissions | Count |
+| `FCE_ORDINARY` | Ordinary FCEs | FCEs that are not day cases (FCE_ORDINARY + FCE_DAY = FCE_SUM) | Count |
 | `FCE_BED_DAYS` | FCE Bed Days | Total bed days consumed by inpatient episodes | Days |
 | `FCE_MALE_SUM` | Male FCEs | FCEs for male patients | Count |
 | `FCE_FEMALE_SUM` | Female FCEs | FCEs for female patients | Count |
@@ -223,11 +223,12 @@ The full SQL implementation and query patterns are documented in [T-SQL.md](T-SQ
 | `MONTHS9_12_Sum` | Waited 9–12 Months | Elective admissions after a 9–12 month wait from decision to admit | Count |
 | `MONTHS12_18_Sum` | Waited 12–18 Months | Elective admissions after a 12–18 month wait from decision to admit | Count |
 | `MONTHS18_ABOVE_Sum` | Waited 18+ Months | Elective admissions after a wait of more than 18 months from decision to admit | Count |
-| `SES_ELECTIVE_NDC_ZEPIDUR` | SES Elective | Elective spells with zero bed days (same-day discharge) | Count |
-| `SES_EMERGENCY_NDC_ZEPIDUR` | SES Emergency | Emergency spells with zero bed days (same-day discharge) | Count |
-| `SES_OTHER_NDC_ZEPIDUR` | SES Other | Spell Equivalent Spells — Other | Count |
+| `SES_ELECTIVE_NDC_ZEPIDUR` | SES Elective | Elective spells with zero bed days that are not day cases | Count |
+| `SES_EMERGENCY_NDC_ZEPIDUR` | SES Emergency | Emergency spells with zero bed days that are not day cases | Count |
+| `SES_OTHER_NDC_ZEPIDUR` | SES Other | Other spells with zero bed days that are not day cases | Count |
 | `Age_0_Sum` through `Age_90_Over_Sum` | Age Band FCEs | FCEs by single year or 5-year age band | Count |
 | `A00_B99` through `Z00_Z99` | ICD-10 Chapter FAEs | FAEs by ICD-10 diagnosis chapter code | Count |
+| `100` … `960`, `&` | Main Specialty FCEs | FCEs by main specialty code of the consultant (`&` = not known) | Count |
 | `No_Procedure_Sum` | No Procedure FCEs | FCEs with no recorded surgical procedure | Count |
 | `Arteries_Veins_Sum` through `Upper_Female_Genital_Sum` | Procedure Group FCEs | FCEs by OPCS-4 procedure grouping | Count |
 
@@ -254,24 +255,24 @@ The full SQL implementation and query patterns are documented in [T-SQL.md](T-SQ
 |----------|-------------|---------------------|
 | `IMD_Decile` | English Index of Multiple Deprivation decile | `Most deprived 10%`, `More deprived 10-20%`... `Least deprived 10%` |
 | `ETHNICITY` | ONS ethnicity classification | `British (White)`, `Indian (Asian or Asian British)`, `Caribbean (Black or Black British)`, `Not stated`, `Not known` |
-| `MAINSPEF` | Main Specialty of the consultant responsible for the episode | `100` (General Surgery), `300` (General Medicine), `420` (Geriatrics) |
-| `TRETSPEF` | Treatment Specialty — the specialty that actually provided treatment | Same numeric codes as MAINSPEF |
-| `CAUSE_3` | ICD-10 external cause of injury (V/W/X/Y codes) | `Assault_Sum`, `Complication_Medical_Surgi_Sum`, `No_Ext_Cause_Sum` |
+| `MAINSPEF` | Main Specialty of the consultant responsible for the episode | `100` (General Surgery), `300` (General Internal Medicine), `430` (Geriatric Medicine) |
+| `TRETSPEF` | Treatment function code — the specialty function under which the patient was treated | 3-digit codes; many match MAINSPEF, but the list is longer (e.g. `102`, `103`) |
+| `CAUSE_3` | ICD-10 external cause of injury, 3-character code (V/W/X/Y) | `V01`, `W19`, `X59` |
 
 > In the Power BI model, the derived fields live in conformed dimension tables (see Power BI Model Architecture) rather than calculated columns on the fact tables.
 
 ---
 
 ### Table 3: `hosp-epis-stat-admi-proc-2024-25` — Procedures
-**Description:** FCE activity broken down by OPCS-4 surgical procedure codes at 4-digit (OPERTN_4_01) and 3-digit chapter (OPERTN_3_01) levels. 369,250 rows. NHS suppressed values (`*`) replaced with BLANK.
+**Description:** FCE activity broken down by OPCS-4 main procedure codes at 4-character (OPERTN_4_01) and 3-character (OPERTN_3_01) levels. 369,250 rows. NHS suppressed values (`*`) replaced with BLANK.
 
 #### Source Columns
 
 | Column | Data Type | Description | Example Values |
 |--------|-----------|-------------|----------------|
 | `UID` | Integer | Unique row identifier | 1, 2, 3... |
-| `Code` | Text | OPCS-4 procedure code | `A01.1`, `W37.1`, `H33.8` |
-| `Category` | Text | Code granularity level | `OPERTN_3_01` (3-digit), `OPERTN_4_01` (4-digit) |
+| `Code` | Text | OPCS-4 procedure code (`-` = no procedure) | `C75`, `A01.1`, `-` |
+| `Category` | Text | Code granularity level. Both levels cover all FCEs, so add only one level at a time | `OPERTN_3_01` (3-character), `OPERTN_4_01` (4-character) |
 | `Measure` | Text | Metric identifier | `FCE_Sum`, `FAE_EMERGENCY_Sum`, `Age_45_49_Sum` |
 | `Measure Value` | Decimal | Numeric value (NULL where NHS suppression applied) | 15234, BLANK |
 
@@ -285,30 +286,31 @@ The full SQL implementation and query patterns are documented in [T-SQL.md](T-SQ
 | D | Ear |
 | E | Respiratory tract |
 | F | Mouth |
-| G | Upper digestive system |
-| H | Lower digestive system |
-| J | Other abdominal organs |
+| G | Upper digestive tract |
+| H | Lower digestive tract |
+| J | Other abdominal organs, principally digestive |
 | K | Heart |
 | L | Arteries and veins |
 | M | Urinary |
 | N | Male genital organs |
 | P | Lower female genital tract |
 | Q | Upper female genital tract |
-| R | Female genital tract (pregnancy) |
+| R | Female genital tract associated with pregnancy, childbirth and the puerperium |
 | S | Skin |
 | T | Soft tissue |
+| U | Diagnostic imaging, testing and rehabilitation |
 | V | Bones and joints of skull and spine |
 | W | Other bones and joints |
 | X | Miscellaneous operations |
-| Y | Subsidiary classification |
-| Z | Subsidiary classification (sites) |
+| Y | Subsidiary classification of methods of operation |
+| Z | Subsidiary classification of sites of operation |
 
 > In the Power BI model, the derived fields live in conformed dimension tables (see Power BI Model Architecture) rather than calculated columns on the fact tables.
 
 ---
 
 ### Table 4: `hosp-epis-stat-admi-diag-2024-25` — Diagnoses
-**Description:** FCE activity broken down by ICD-10 primary diagnosis codes at 4-digit detailed (DIAG_4_01) and 3-digit chapter (DIAG_3_01) levels. 508,002 rows — largest table in the model. NHS suppressed values replaced with BLANK.
+**Description:** FCE activity broken down by ICD-10 primary diagnosis codes at 4-character (DIAG_4_01) and 3-character (DIAG_3_01) levels; it also carries FCEs by IMD decile for each code. 508,002 rows — largest table in the model. NHS suppressed values replaced with BLANK.
 
 #### Source Columns
 
@@ -316,48 +318,51 @@ The full SQL implementation and query patterns are documented in [T-SQL.md](T-SQ
 |--------|-----------|-------------|----------------|
 | `UID` | Integer | Unique row identifier | 1, 2, 3... |
 | `Code` | Text | ICD-10 diagnosis code | `C34.1`, `I21.0`, `J18.9` |
-| `Category` | Text | Code granularity level | `DIAG_3_01` (3-digit), `DIAG_4_01` (4-digit) |
+| `Category` | Text | Code granularity level. Both levels cover all FCEs, so add only one level at a time | `DIAG_3_01` (3-character), `DIAG_4_01` (4-character) |
 | `Attribute` | Text | Metric identifier (same vocabulary as other tables) | `FCE_SUM`, `FAE_EMERGENCY_Sum` |
 | `Value` | Decimal | Numeric value (NULL where NHS suppression applied) | 45000, BLANK |
 
 #### ICD-10 Chapter Reference
 
-| ICD-10 Range | Chapter Name | Clinical Group | Preventable |
-|---|---|---|---|
-| A00–B99 | Infectious & Parasitic Diseases | Communicable | No |
-| C00–D48 | Neoplasms (Cancer) | Oncology | No |
-| D50–D89 | Blood & Immune Disorders | Non-communicable | No |
-| E00–E90 | Endocrine, Nutritional & Metabolic | Non-communicable | Yes |
-| F00–F99 | Mental & Behavioural Disorders | Mental Health | No |
-| G00–G99 | Nervous System Diseases | Non-communicable | No |
-| H00–H59 | Eye & Adnexa Disorders | Non-communicable | No |
-| H60–H95 | Ear & Mastoid Disorders | Non-communicable | No |
-| I00–I99 | Circulatory System Diseases | Cardiovascular | Yes |
-| J00–J99 | Respiratory System Diseases | Respiratory | Yes |
-| K00–K93 | Digestive System Diseases | Non-communicable | No |
-| L00–L99 | Skin & Subcutaneous Disorders | Non-communicable | No |
-| M00–M99 | Musculoskeletal Disorders | Non-communicable | No |
-| N00–N99 | Genitourinary Diseases | Non-communicable | No |
-| O00–O99 | Pregnancy, Childbirth & Puerperium | Maternity | No |
-| P00–P96 | Perinatal Conditions | Maternity | No |
-| Q00–Q99 | Congenital Malformations | Non-communicable | No |
-| R00–R99 | Symptoms, Signs & Abnormal Findings | Unspecified | No |
-| S00–T98 | Injury, Poisoning & External Causes | Injury | Yes |
-| U00–U89 | Special Purposes (incl. COVID-19) | Other | No |
-| Z00–Z99 | Factors Influencing Health Status | Other | No |
+| Chapter | ICD-10 Range | Chapter Name |
+|---|---|---|
+| I | A00–B99 | Certain infectious and parasitic diseases |
+| II | C00–D48 | Neoplasms |
+| III | D50–D89 | Diseases of the blood and blood-forming organs and certain disorders involving the immune mechanism |
+| IV | E00–E90 | Endocrine, nutritional and metabolic diseases |
+| V | F00–F99 | Mental and behavioural disorders |
+| VI | G00–G99 | Diseases of the nervous system |
+| VII | H00–H59 | Diseases of the eye and adnexa |
+| VIII | H60–H95 | Diseases of the ear and mastoid process |
+| IX | I00–I99 | Diseases of the circulatory system |
+| X | J00–J99 | Diseases of the respiratory system |
+| XI | K00–K93 | Diseases of the digestive system |
+| XII | L00–L99 | Diseases of the skin and subcutaneous tissue |
+| XIII | M00–M99 | Diseases of the musculoskeletal system and connective tissue |
+| XIV | N00–N99 | Diseases of the genitourinary system |
+| XV | O00–O99 | Pregnancy, childbirth and the puerperium |
+| XVI | P00–P96 | Certain conditions originating in the perinatal period |
+| XVII | Q00–Q99 | Congenital malformations, deformations and chromosomal abnormalities |
+| XVIII | R00–R99 | Symptoms, signs and abnormal clinical and laboratory findings, not elsewhere classified |
+| XIX | S00–T98 | Injury, poisoning and certain other consequences of external causes |
+| XX | V01–Y98 | External causes of morbidity and mortality |
+| XXI | Z00–Z99 | Factors influencing health status and contact with health services |
+| XXII | U00–U89 | Codes for special purposes |
+
+Chapter titles follow the WHO ICD-10 structure (`data/reference/icd10_chapters.csv`). The planning file publishes FAEs for every chapter except XX (V01–Y98); external causes are published separately as `FAE first external cause code`.
 
 > In the Power BI model, the derived fields live in conformed dimension tables (see Power BI Model Architecture) rather than calculated columns on the fact tables.
 
 ---
 
 ### Table 5: `hosp-epis-stat-admi-hosp-provider-2024-25-tab` — Provider Table
-**Description:** One row per NHS provider organisation (607 providers). Wide format with 50 unnamed columns. Contains provider-level summary statistics. Approximately 15% of cells suppressed due to small patient counts.
+**Description:** Presentation table with one row for England (Total), one per commissioning region and one per provider (590 providers). 50 columns whose headers are split over two rows, so they load without names. 607 raw lines. About 7% of value cells (1,832 of 25,671) are suppressed (`*`).
 
 | Column | Data Type | Description |
 |--------|-----------|-------------|
 | `Column1` | Text | NHS Provider Organisation Code |
 | `Column2` | Text | NHS Provider Organisation Name |
-| `Column3–Column50` | Various | Unnamed metric columns — require reshaping in Power Query before use |
+| `Column3–Column50` | Various | Metric columns (FCEs, admissions by method, waits, length of stay, age bands, bed days); Power Query names them from `PROVIDER_TAB_COLUMNS` in `build_model.py` |
 
 > **Note:** Power Query names the 50 columns, maps the Total row to ENGLAND and unpivots the table into `fact_provider_table` (organisation x measure). It is used to reconcile against the planning file.
 
@@ -488,8 +493,8 @@ Design rules:
 |---|---|---|---|
 | `Day Case FCEs` | `#,##0` | 8,661,338 | Day case FCEs (FCE_DAY). England 8,661,338. |
 | `Day Case Rate %` | `0.0%` | 38.4% | Day case FCEs as a share of all FCEs (England 38.4%). Includes emergencies, so it reflects case mix and must not be compared with procedure-level day surgery targets such as 80%. |
-| `Procedure FCEs (National)` | `#,##0` | 45,111,213 | England FCEs by OPCS-4 main procedure (proc file). Not available by provider. |
-| `Procedure Day Case FCEs (National)` | `#,##0` | 17,322,662 | England day case FCEs by OPCS-4 main procedure. |
+| `Procedure FCEs (National)` | `#,##0` | 22,555,615 at 3 characters (45,111,213 if 3- and 4-character rows are added together) | England FCEs by OPCS-4 main procedure (proc file). Not available by provider. |
+| `Procedure Day Case FCEs (National)` | `#,##0` | 17,322,662 (3- and 4-character rows added together; halve for one level) | England day case FCEs by OPCS-4 main procedure. |
 | `Day Case Rate % by Procedure (National)` | `0.0%` | 38.4% | Procedure-level day case rate, England only (FCE_DAY_CASES_Sum / FCE_Sum), e.g. C75 99.4%, H22 97.3%, H25 88.1%. Use with dim_opcs on the axis. |
 
 ### Folder 05 Demographics
@@ -549,7 +554,7 @@ Design rules:
 | `Specialty FCEs by Age Band (National)` | `#,##0` | 22,267,153 | England FCEs by main specialty and age band, for the specialty x age heatmap. |
 | `Specialty Mean Length of Stay (National)` | `0.0` | n/a (needs a single check, specialty or provider in context) | Published mean length of stay for one main specialty, England. |
 | `Specialty Emergency Rate % (National)` | `0.0%` | 35.8% | Emergency FAEs as a share of FAEs for a main specialty, England. |
-| `Diagnosis FCEs (National)` | `#,##0` | 45,111,181 | England FCEs by ICD-10 primary diagnosis code (diag file). Filter dim_icd10[code_level] to avoid adding 3- and 4-character rows together. |
+| `Diagnosis FCEs (National)` | `#,##0` | 22,555,615 at 3 characters (45,111,181 if 3- and 4-character rows are added together) | England FCEs by ICD-10 primary diagnosis code (diag file). Filter dim_icd10[code_level] to avoid adding 3- and 4-character rows together. |
 | `Admissions by External Cause` | `#,##0` | 18,468,856 | FAEs by first external cause group. |
 
 ### Folder 08 Provider Benchmarking
@@ -582,8 +587,8 @@ Design rules:
 | `Diagnosis Suppression Rate %` | `0.0%` | 0.1% | Share of diag-file values suppressed. |
 | `Unmapped Provider Count` | `#,##0` | 421 | Providers with no NHS ODS region match (mostly independent sector sites, plus a few NHS bodies not in the ODS trust list). |
 | `Unmapped NHS Provider Count` | `#,##0` | 3 | 3-character NHS provider codes with no ODS region match. |
-| `Provider Table Value` | `#,##0` | 514,010,835.70 | Value from the presentation provider table, for reconciliation with the planning file. |
-| `Provider Table Difference` | `#,##0.0` | -286,053,991.78 | Provider table minus planning file for the same organisation and measure. Mean and median waits differ by rounding. |
+| `Provider Table Value` | `#,##0` | n/a (needs one organisation and measure in context) | Value from the presentation provider table, for reconciliation with the planning file. |
+| `Provider Table Difference` | `#,##0.0` | n/a (needs one organisation and measure in context) | Provider table minus planning file for the same organisation and measure. Mean and median waits differ by rounding. |
 | `Gender Recorded %` | `0.0%` | 99.4% | Share of FCEs with a known gender. |
 | `Age Recorded %` | `0.0%` | 98.7% | Age band FCEs as a share of all FCEs. |
 | `IMD Recorded %` | `0.0%` | 97.1% | FCEs with an IMD decile (an English residence) as a share of England FCEs. |
@@ -609,7 +614,7 @@ The following insights are drawn from measures in the Power BI model and checked
 
 ### Insight 1 — One Trust Drives 38% of England's Longest Recorded Waits
 
-Royal Devon University Healthcare NHS FT (RH8) recorded **27,640** admissions after waits of 18+ months: 38% of England's 72,587 and 88% of the South West's 31,415. Its mean decision-to-admit wait was **339 days**, against 70–140 days at other large trusts. Excluding RH8, the South West's 18+ month count falls to about 3,800, in line with other regions.
+Royal Devon University Healthcare NHS FT (RH8) recorded **27,640** admissions after waits of 18+ months: 38% of England's 72,587 and 88% of the South West's 31,415. Its mean decision-to-admit wait was **339 days**, against 22–138 days at the other 65 providers with 150,000 or more FCEs. Excluding RH8, the South West's 18+ month count falls to about 3,800, lower than any other region (5,620–9,160).
 
 > **Implication:** A single provider this far outside the distribution warrants a data quality check (for example, how decision-to-admit dates are recorded) before it is read as a regional performance problem.
 
@@ -658,25 +663,25 @@ Day case rates for high-volume elective procedures are high: lens prosthesis (OP
 
 ### Insight 4 — Cancer and Digestive Disorders are the Joint Largest Disease Burden
 
-**Cancer (C00–D48)** accounts for **2,517,314 FAEs** and **Digestive (K00–K93)** for **2,513,714 FAEs** — together **27.3% of all 18,468,856 national admissions**. Both chapters exceed Respiratory (1,105,324) and Circulatory (1,014,464) combined.
+**Cancer (C00–D48)** accounts for **2,517,314 FAEs** and **Digestive (K00–K93)** for **2,513,714 FAEs** — together **27.2% of all 18,468,856 national admissions**. Each chapter alone exceeds Respiratory (1,105,324) and Circulatory (1,014,464) combined.
 
-> **Implication:** Theatre capacity planning, oncology workforce and digestive endoscopy services must be prioritised in commissioning cycles.
+> **Implication:** Oncology and digestive services (including endoscopy) account for the largest share of admissions, which is relevant to capacity planning.
 
 ---
 
 ### Insight 5 — 40% of FCEs Have No Procedure — The Invisible Medical Burden
 
-**9,017,535 FCEs** (40% of total) have no recorded OPCS-4 surgical procedure code. This medical admission cohort is responsible for the dramatic statistical gap between **mean LOS of 4.69 days** and **median LOS of 1 day** — the median reflects the high proportion of short-stay and day-case admissions; the mean is pulled by long-stay medical patients.
+**9,017,535 FCEs** (40% of total) have no recorded OPCS-4 surgical procedure code. Spell length of stay is highly skewed: **mean 4.69 days** against a **median of 1 day**. The median reflects the large share of short-stay and day-case admissions, while a minority of long stays pulls the mean up.
 
-> **Implication:** Bed use is concentrated in medical rather than surgical activity. General Medicine (Specialty 300) alone generates 3,265,887 FCEs and 8,643,068 bed days with 1,731,795 emergency admissions.
+> **Implication:** Much bed use sits in medical rather than surgical activity. General Internal Medicine (main specialty 300) alone has 3,265,887 FCEs, 8,643,068 bed days and 1,731,795 emergency admissions (18% of all bed days).
 
 ---
 
-### Insight 6 — Female Admissions 21% Higher but Clinically Concentrated
+### Insight 6 — Female FCEs 21% Higher, Largely Explained by Maternity
 
-**12,282,856 female FCEs** versus **10,125,067 male** (54.8% female). The excess is clinically concentrated in two areas: **maternity (1,317,464 O00–O99 admissions)** and the **75+ age bands** where women outnumber men due to greater longevity. Outside these cohorts, male and female admission rates are broadly similar.
+**12,282,856 female FCEs** versus **10,125,067 male**: 2,157,789 more (54.5% of all FCEs, 54.8% of FCEs with a known gender). Maternity is a large part of the difference: there were **1,317,464 admissions** with a pregnancy or childbirth diagnosis (O00–O99). This extract has no gender-by-age breakdown, so the rest of the gap cannot be split further here.
 
-> **Implication:** The gender gap is not a general policy issue but a targeted one requiring maternity pathway investment and geriatric care for older women.
+> **Implication:** Compare male and female activity after excluding maternity before drawing conclusions about need.
 
 ---
 
@@ -688,27 +693,27 @@ Waiting list admissions outnumber planned admissions by 2.78 to 1 (**7,322,118**
 
 ---
 
-### Insight 8 — The 75+ Age Cohort is 27.5% of FCEs and Rising
+### Insight 8 — The 75+ Age Cohort is 27.5% of FCEs
 
-**6,211,987 FCEs** for patients aged 75 and over represent **27.5% of total inpatient activity**. The **75–79 age band alone accounts for 2,276,417 FCEs** — the single largest individual age cohort in the entire dataset. This cohort has significantly longer LOS than younger age groups, meaning their bed day share substantially exceeds their FCE share.
+**6,211,987 FCEs** for patients aged 75 and over represent **27.5% of total inpatient activity**. The **75–79 age band alone accounts for 2,276,417 FCEs**, the largest of the published HES age bands.
 
-> **Implication:** NHS demand forecasting models must account for accelerating elderly population growth. Geriatric Medicine (Specialty 420) capacity should be included in commissioning plans.
-
----
-
-### Insight 9 — 13% Ethnicity Data Gap is a CORE20PLUS5 Compliance Risk
-
-**13.0% of FCE records** have ethnicity coded as Not Stated or Not Known — approximately **2,929,044 FCEs** (1,973,824 Not Stated + 955,220 Not Known). This directly limits the ability to measure and report on ethnic health inequalities as required under the **NHS CORE20PLUS5 framework**, which mandates action on healthcare inequalities for the most deprived 20% and five clinical areas.
-
-> **Implication:** Improving ethnicity data recording completeness is a mandatory quality improvement priority before the next annual HES submission. Provider-level ethnicity recording rates should be audited.
+> **Implication:** Demand planning should account for the age profile of admissions, including Geriatric Medicine (main specialty 430). One year of data cannot show a trend.
 
 ---
 
-### Insight 10 — Mental Health Inpatient Demand is Structurally Invisible
+### Insight 9 — 13% Ethnicity Data Gap Limits Equity Analysis
 
-Only **135,157 FAEs (0.7% of all admissions)** are recorded under ICD-10 F00–F99 (Mental & Behavioural Disorders). NHS Mental Health Trusts and community services operate under separate data collections (MHSDS) and are largely excluded from HES acute admitted patient care data. This renders mental health inpatient demand structurally invisible in this dataset.
+**13.0% of FCE records** have ethnicity coded as Not Stated or Not Known — approximately **2,929,044 FCEs** (1,973,824 Not Stated + 955,220 Not Known). This limits analysis of ethnic health inequalities, which matters for NHS England's **Core20PLUS5** approach (the most deprived 20% of the population, locally chosen PLUS groups, and five clinical areas).
 
-> **Implication:** Any NHS system-level analysis using HES data alone will dramatically understate the true mental health inpatient burden. MHSDS supplementary data must be joined for complete analysis.
+> **Implication:** Ethnicity recording completeness is a data quality priority. This extract only has ethnicity for England as a whole, so provider-level recording rates would need record-level or provider-level data.
+
+---
+
+### Insight 10 — Mental Health Inpatient Demand is Largely Outside HES APC
+
+Only **135,157 FAEs (0.7% of all admissions)** are recorded under ICD-10 F00–F99 (Mental & Behavioural Disorders). Most mental health inpatient care is reported through the Mental Health Services Data Set (MHSDS) rather than HES Admitted Patient Care, so this figure understates mental health inpatient demand.
+
+> **Implication:** Analysis based on HES APC alone understates mental health inpatient demand; MHSDS data is needed for a complete picture.
 
 ---
 
@@ -716,8 +721,8 @@ Only **135,157 FAEs (0.7% of all admissions)** are recorded under ICD-10 F00–F
 
 The 12 report pages are listed under [Power BI Report (PBIP)](#power-bi-report-pbip). Design choices:
 - NHS Identity colours. Red is reserved for outliers and failures. Warm yellow and aqua are not used for small text (WCAG contrast).
-- Every page has a Home button, a header that states the definition in use, and a source footer.
-- Every visual has alt text, and every slicer has a label.
+- Every page has a header that states the definition in use. Every visible page has a Home button and a source footer; the drill-through page has a Back button.
+- Charts and tables have alt text, and every slicer has a label. Cards show their label as visible text.
 
 ### How the Model Prevents Common Errors
 
@@ -733,7 +738,7 @@ The 12 report pages are listed under [Power BI Report (PBIP)](#power-bi-report-p
 
 | Issue | Affected Tables | Scale | Resolution |
 |-------|----------------|-------|------------|
-| NHS statistical suppression (`*`) | proc, pla, diag | 143 / 5,231 / 587 rows | Replaced with BLANK in Power Query — excluded from aggregation |
+| NHS statistical suppression (`*`) | proc, pla, diag | 143 / 5,231 / 433 rows | Replaced with BLANK in Power Query — excluded from aggregation |
 | Provider table wide format | provider-tab | All 50 columns unnamed | Named and unpivoted in Power Query; reconciled to the planning file |
 | Ethnicity missing data | oth (ETHNICITY) | 13.0% of FCEs | Flagged via `Ethnicity Not Stated Rate %` measure |
 | Mental health under-count | diag, pla | Structural | MHSDS supplementary data required |
@@ -757,7 +762,7 @@ Null rates are under 1% in most tables; the planning table is the exception, wit
 1. Clone the repository and open `powerbi/NHS_HES_Inpatient.pbip` in Power BI Desktop.
 2. Select **Refresh**. When asked, choose **Anonymous** for `https://raw.githubusercontent.com/` and privacy level **Public**.
 3. Open the **Data Quality** page and confirm "26 of 26 checks pass".
-4. To test row-level security, go to Modeling > View as > `Region Manager`, and enter one of the example users in `security_user_region`.
+4. To test row-level security, go to Modeling > View as, tick **Other user** and enter one of the example addresses from `security_user_region`, and tick **Region Manager**.
 
 To change the model or report as code, edit `powerbi/tools/build_model.py` or `build_report.py` and run them with Python 3. Then reopen the project, or use **Apply external changes** in Desktop.
 
@@ -788,7 +793,7 @@ To change the model or report as code, edit `powerbi/tools/build_model.py` or `b
 | NHS England Open Statistics | https://www.england.nhs.uk/statistics/statistical-work-areas/hospital-activity/ |
 | CORE20PLUS5 Framework | https://www.england.nhs.uk/about/equality/equality-hub/national-healthcare-inequalities-improvement-programme/core20plus5/ |
 | ICD-10 Classification (WHO) | https://www.who.int/standards/classifications/classification-of-diseases |
-| OPCS-4 Classification (NHS Digital) | https://digital.nhs.uk/services/terminology-and-classifications/opcs-classification |
+| OPCS-4 Classification (NHS Classifications Browser) | https://classbrowser.nhs.uk/ |
 | English Indices of Deprivation 2019 (IMD) | https://www.gov.uk/government/statistics/english-indices-of-deprivation-2019 |
 | ONS Ethnicity Classifications | https://www.ons.gov.uk/methodology/classificationsandstandards/measuringequality/ethnicgroupnationalidentityandreligion |
 | NHS RTT Waiting Times Policy | https://www.england.nhs.uk/rtt/ |
