@@ -4,7 +4,10 @@
 > A complete T-SQL/Power BI data model and analytics platform built on 22.5 million NHS inpatient episodes across 573 provider organisations with published activity.
 
 ---
-Report Design Live: https://gatemediang.github.io/nhs-iinpatients-analystics/
+**Live Power BI report:** [open the interactive report](https://app.powerbi.com/view?r=eyJrIjoiNjVhZmM0N2YtMWM5MC00NTM5LThlYTgtMjU0ZjgyYWY4NDIyIiwidCI6IjM5NDUxZTFhLTVlMjYtNGZmOC05MGI1LTJlNmEyOGVlNGQ2MSJ9) (Publish to web, no sign-in needed)
+
+**Web report:** https://gatemediang.github.io/nhs-iinpatients-analystics/
+
 ## Table of Contents
 
 1. [Project Overview](#project-overview)
@@ -46,7 +49,7 @@ This project delivers a documented Power BI analytical model built on NHS Englan
 
 ## Power BI Report (PBIP)
 
-The Power BI version of the [web report](https://gatemediang.github.io/nhs-iinpatients-analystics/) is in [`powerbi/`](powerbi/) as a Power BI Project (PBIP): a TMDL semantic model and a PBIR report, both plain text so every change is reviewable in git.
+The Power BI version of the [web report](https://gatemediang.github.io/nhs-iinpatients-analystics/) is in [`powerbi/`](powerbi/) as a Power BI Project (PBIP): a TMDL semantic model and a PBIR report, both plain text so every change is reviewable in git. **[View the live report](https://app.powerbi.com/view?r=eyJrIjoiNjVhZmM0N2YtMWM5MC00NTM5LThlYTgtMjU0ZjgyYWY4NDIyIiwidCI6IjM5NDUxZTFhLTVlMjYtNGZmOC05MGI1LTJlNmEyOGVlNGQ2MSJ9)**
 
 | Path | Contents |
 |------|----------|
