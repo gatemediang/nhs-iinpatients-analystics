@@ -1,5 +1,7 @@
 # NHS HES Inpatient Admissions Analytics — Power BI Intelligence Platform
 
+[![Home page of the NHS Hospital Inpatient Activity, England 2024-25 Power BI report: 23M finished consultant episodes, 73K elective admissions that waited 18 months plus, 35.8% emergency share of admissions, a deprivation ratio of 1.60, navigation tiles for ten report pages and 26 of 26 data quality checks passing](docs/images/hero.png)](https://app.powerbi.com/view?r=eyJrIjoiNjVhZmM0N2YtMWM5MC00NTM5LThlYTgtMjU0ZjgyYWY4NDIyIiwidCI6IjM5NDUxZTFhLTVlMjYtNGZmOC05MGI1LTJlNmEyOGVlNGQ2MSJ9)
+
 > **Hospital Episode Statistics (HES) · Admitted Patient Care · England · Financial Year 2024/25**
 > A complete T-SQL/Power BI data model and analytics platform built on 22.5 million NHS inpatient episodes across 573 provider organisations with published activity.
 
