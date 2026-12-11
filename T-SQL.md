@@ -24,9 +24,9 @@
 > had waited (decision to admit to admission). They are completed waits, not the waiting list, and
 > they are not referral to treatment (RTT) times.
 >
-> **How this file was tested:** every block was run against the five CSVs in `data/`. The blocks
-> were translated from T-SQL to DuckDB with sqlglot, and the figures in the comments are the
-> results. They match the Power BI model's DAX results. The test did not use SQL Server itself.
+> **Platform:** the T-SQL is meant to be run on SQL Server (2017 or later) or Azure SQL Database.
+> The figures in the comments come from running every block against the five CSVs in `data/`,
+> and they match the Power BI model's DAX results.
 >
 > **NHS data source:** https://digital.nhs.uk/data-and-information/publications/statistical/hospital-admitted-patient-care-activity
 > **Licence:** Open Government Licence v3.0

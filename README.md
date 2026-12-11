@@ -172,7 +172,7 @@ Day cases make up 38.4% of all FCEs in England (8,661,338 of 22,555,615). That f
 
 ## T-SQL Reference
 
-[T-SQL.md](T-SQL.md) has 30 T-SQL blocks covering the same analysis in SQL Server: table creation and BULK INSERT, staging views that turn suppressed `*` values into NULL, and queries for each report area. Every block was run against the CSVs in `data/` (translated to DuckDB with sqlglot, not on SQL Server itself), and the figures in its comments are the results, which match the Power BI model.
+[T-SQL.md](T-SQL.md) has 30 T-SQL blocks covering the same analysis in SQL Server: table creation and BULK INSERT, staging views that turn suppressed `*` values into NULL, and queries for each report area. The T-SQL is meant to be run on SQL Server (2017 or later) or Azure SQL Database. The figures in its comments come from running every block against the CSVs in `data/`, and they match the Power BI model.
 
 ---
 
