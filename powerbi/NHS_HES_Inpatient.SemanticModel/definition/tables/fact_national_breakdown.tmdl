@@ -1,0 +1,83 @@
+/// Other breakdowns file (hosp-epis-stat-admi-oth). England only: IMD decile, ethnicity, main specialty, treatment function and external cause, each by measure.
+table fact_national_breakdown
+	lineageTag: 6feb3213-ce43-5370-9a61-06ff4a902a78
+
+	/// Breakdown category: IMD_DECILE, ETHNICITY, MAINSPEF, TRETSPEF or CAUSE_3.
+	column category
+		dataType: string
+		isHidden
+		lineageTag: 38393846-9bc8-543d-805d-ea86c729f254
+		summarizeBy: none
+		sourceColumn: category
+
+		annotation SummarizationSetBy = User
+
+	/// Code or label within the category as published.
+	column breakdown_code
+		dataType: string
+		isHidden
+		lineageTag: 65fb2278-384c-586e-8daf-41df64de91aa
+		summarizeBy: none
+		sourceColumn: breakdown_code
+
+		annotation SummarizationSetBy = User
+
+	/// category|code. Joins to dim_imd_decile, dim_ethnicity and dim_specialty.
+	column breakdown_key
+		dataType: string
+		isHidden
+		lineageTag: d786e8f8-e451-5873-940a-e2f3787662aa
+		summarizeBy: none
+		sourceColumn: breakdown_key
+
+		annotation SummarizationSetBy = User
+
+	/// Standardised HES measure code.
+	column measure_code
+		dataType: string
+		isHidden
+		lineageTag: f3c9de82-37e5-5d7d-aed6-7bf84349ab7c
+		summarizeBy: none
+		sourceColumn: measure_code
+
+		annotation SummarizationSetBy = User
+
+	/// Published value; null when suppressed.
+	column value
+		dataType: double
+		isHidden
+		formatString: #,##0.00
+		lineageTag: 184e01a0-8274-5777-81a6-3f3c9dd4dc11
+		summarizeBy: sum
+		sourceColumn: value
+
+		annotation SummarizationSetBy = User
+
+	/// TRUE when suppressed by NHS England.
+	column is_suppressed
+		dataType: boolean
+		isHidden
+		lineageTag: 4512a14d-090f-5174-895a-18996afc9b2f
+		summarizeBy: none
+		sourceColumn: is_suppressed
+
+		annotation SummarizationSetBy = User
+
+	partition fact_national_breakdown = m
+		mode: import
+		source =
+				let
+				    Source = fnGetCsv("hosp-epis-stat-admi-oth-2024-25.csv", null),
+				    Category = Table.AddColumn(Source, "category", each Text.Upper(Text.Trim([Category])), type text),
+				    Key = Table.AddColumn(Category, "breakdown_key", each [category] & "|" & Text.Trim([Code]), type text),
+				    Code = Table.AddColumn(Key, "measure_code", each fnConformMeasure([Measure]), type text),
+				    Value = Table.AddColumn(Code, "value", each fnToNumber([Measure_Value]), type nullable number),
+				    Suppressed = Table.AddColumn(Value, "is_suppressed", each Text.Trim([Measure_Value]) = "*", type logical),
+				    Renamed = Table.RenameColumns(Suppressed, {{"Code", "breakdown_code"}}),
+				    Final = Table.SelectColumns(Renamed, {"category", "breakdown_code", "breakdown_key", "measure_code", "value", "is_suppressed"}),
+				    Typed = Table.TransformColumnTypes(Final, {{"breakdown_code", type text}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,43 @@
+model Model
+	culture: en-GB
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
+	sourceQueryCulture: en-GB
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation PBI_QueryOrder = ["GitHubDataPath", "fnGetCsv", "fnConformMeasure", "fnToNumber", "fnProperCase", "_Measures", "fact_org_measure", "fact_national_breakdown", "fact_procedure", "fact_diagnosis", "fact_provider_table", "dim_organisation", "dim_measure", "dim_wait_band", "dim_age_band", "dim_external_cause", "dim_imd_decile", "dim_ethnicity", "dim_specialty", "dim_procedure_group", "dim_diagnosis_chapter", "dim_opcs", "dim_icd10", "dq_control_total", "security_user_region"]
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_ProTooling = ["DevMode"]
+
+ref table _Measures
+ref table fact_org_measure
+ref table fact_national_breakdown
+ref table fact_procedure
+ref table fact_diagnosis
+ref table fact_provider_table
+ref table dim_organisation
+ref table dim_measure
+ref table dim_wait_band
+ref table dim_age_band
+ref table dim_external_cause
+ref table dim_imd_decile
+ref table dim_ethnicity
+ref table dim_specialty
+ref table dim_procedure_group
+ref table dim_diagnosis_chapter
+ref table dim_opcs
+ref table dim_icd10
+ref table dq_control_total
+ref table security_user_region
+ref table 'Regional Metric'
+ref table 'Deprivation Metric'
+ref table 'Scenario Reduction'
+
+ref role 'Region Manager'
+
+ref cultureInfo en-GB
+

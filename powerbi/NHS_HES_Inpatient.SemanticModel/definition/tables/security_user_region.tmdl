@@ -1,0 +1,39 @@
+/// Row-level security mapping for the Region Manager role: which NHS England region each user may see. Example addresses only; replace with real users in the Service.
+table security_user_region
+	isHidden
+	lineageTag: 061dd4b7-210f-5858-a41e-cd797830ca79
+
+	/// User sign-in (UPN).
+	column user_principal_name
+		dataType: string
+		lineageTag: e768153c-1c10-5a70-9ec4-9463fd4437ee
+		summarizeBy: none
+		sourceColumn: user_principal_name
+
+		annotation SummarizationSetBy = User
+
+	/// Region the user may see.
+	column region_name
+		dataType: string
+		lineageTag: 8725d2a9-8652-5029-b35c-2cb69e882a4d
+		summarizeBy: none
+		sourceColumn: region_name
+
+		annotation SummarizationSetBy = User
+
+	partition security_user_region = m
+		mode: import
+		source =
+				let
+				    Source = #table(
+				        type table [user_principal_name = text, region_name = text],
+				        {
+				            {"south.west.manager@example.org", "South West"},
+				            {"north.west.manager@example.org", "North West"},
+				            {"london.manager@example.org", "London"}
+				        })
+				in
+				    Source
+
+	annotation PBI_ResultType = Table
+

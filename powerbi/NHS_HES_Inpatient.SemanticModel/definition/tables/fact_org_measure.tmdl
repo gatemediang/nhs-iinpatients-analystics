@@ -1,0 +1,62 @@
+/// Planning file (hosp-epis-stat-admi-pla). One row per organisation x measure for England, the 7 NHS England commissioning regions, Wales (Q99) and 592 providers. Values stay at the grain NHS England published; '*' suppression is null with is_suppressed = TRUE.
+table fact_org_measure
+	lineageTag: c4e0a6b4-6905-5b74-b2b4-1d39dd9b849c
+
+	/// Organisation code as published (keeps the -X suffix). Joins to dim_organisation.
+	column org_code
+		dataType: string
+		isHidden
+		lineageTag: 1a364a93-33f8-50ce-b109-5d6c7e892dc4
+		summarizeBy: none
+		sourceColumn: org_code
+
+		annotation SummarizationSetBy = User
+
+	/// Standardised (upper case) HES measure code. Joins to dim_measure and the measure-keyed dimensions.
+	column measure_code
+		dataType: string
+		isHidden
+		lineageTag: fd19f6b9-0572-5eb3-acb6-10731df27fd4
+		summarizeBy: none
+		sourceColumn: measure_code
+
+		annotation SummarizationSetBy = User
+
+	/// Published value. Null when suppressed. Counts at provider level are rounded by NHS England (often to the nearest 5).
+	column value
+		dataType: double
+		isHidden
+		formatString: #,##0.00
+		lineageTag: 407704e4-5340-593f-921a-dfc0deed53c3
+		summarizeBy: sum
+		sourceColumn: value
+
+		annotation SummarizationSetBy = User
+
+	/// TRUE when NHS England replaced the value with '*' to protect patient confidentiality.
+	column is_suppressed
+		dataType: boolean
+		isHidden
+		lineageTag: 54e91c5f-042e-5d6a-beff-e7c7a914f7e2
+		summarizeBy: none
+		sourceColumn: is_suppressed
+
+		annotation SummarizationSetBy = User
+
+	partition fact_org_measure = m
+		mode: import
+		source =
+				let
+				    Source = fnGetCsv("hosp-epis-stat-admi-pla-2024-25.csv", null),
+				    Kept = Table.SelectColumns(Source, {"ORG_CODE", "MEASURE", "MEASURE_VALUE"}),
+				    Code = Table.AddColumn(Kept, "measure_code", each fnConformMeasure([MEASURE]), type text),
+				    Value = Table.AddColumn(Code, "value", each fnToNumber([MEASURE_VALUE]), type nullable number),
+				    Suppressed = Table.AddColumn(Value, "is_suppressed", each Text.Trim([MEASURE_VALUE]) = "*", type logical),
+				    Renamed = Table.RenameColumns(Suppressed, {{"ORG_CODE", "org_code"}}),
+				    Final = Table.SelectColumns(Renamed, {"org_code", "measure_code", "value", "is_suppressed"}),
+				    Typed = Table.TransformColumnTypes(Final, {{"org_code", type text}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,54 @@
+/// Field parameter for the Deprivation page: switches the IMD gradient between emergency admissions, bed days, FCEs and emergency rate.
+table 'Deprivation Metric'
+	lineageTag: cedab901-0bef-5357-9044-53107aed96de
+
+	column 'Deprivation Metric'
+		dataType: string
+		lineageTag: 6bdcdbad-d496-50bc-8392-dfac90bc6205
+		summarizeBy: none
+		sourceColumn: [Value1]
+		sortByColumn: 'Deprivation Metric Order'
+
+		relatedColumnDetails
+			groupByColumn: 'Deprivation Metric Fields'
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Deprivation Metric Fields'
+		dataType: string
+		isHidden
+		lineageTag: e28c330e-6b6c-57d8-bbab-14803eaf36c9
+		summarizeBy: none
+		sourceColumn: [Value2]
+		sortByColumn: 'Deprivation Metric Order'
+
+		extendedProperty ParameterMetadata =
+				{
+				  "version": 3,
+				  "kind": 2
+				}
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Deprivation Metric Order'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: cd23ad8f-09c7-50d4-8ecf-282f06677318
+		summarizeBy: sum
+		sourceColumn: [Value3]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Deprivation Metric' = calculated
+		mode: import
+		source =
+				{
+				    ("Emergency admissions", NAMEOF ( '_Measures'[IMD Emergency Admissions] ), 0),
+				    ("Bed days", NAMEOF ( '_Measures'[IMD Bed Days] ), 1),
+				    ("FCEs", NAMEOF ( '_Measures'[IMD FCEs] ), 2),
+				    ("Emergency rate %", NAMEOF ( '_Measures'[IMD Emergency Rate %] ), 3)
+				}
+
+	annotation PBI_Id = ebc3e86195255abf864431d4808259cb
+

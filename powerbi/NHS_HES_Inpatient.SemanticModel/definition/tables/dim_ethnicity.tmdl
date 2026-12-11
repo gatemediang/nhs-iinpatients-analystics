@@ -1,0 +1,78 @@
+/// Ethnic category as recorded in HES, with broad groups.
+table dim_ethnicity
+	lineageTag: 58ae7477-13b7-5e4e-8910-1890094656db
+
+	/// Key to fact_national_breakdown.
+	column breakdown_key
+		dataType: string
+		isHidden
+		lineageTag: e8ce7cb4-1b9b-5562-9056-cf8a6d838255
+		summarizeBy: none
+		sourceColumn: breakdown_key
+
+		annotation SummarizationSetBy = User
+
+	/// Ethnic category as published.
+	column ethnicity
+		dataType: string
+		lineageTag: 07cff525-ccf6-5eeb-95f5-0af482d65867
+		summarizeBy: none
+		sourceColumn: ethnicity
+		sortByColumn: ethnicity_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Sort order.
+	column ethnicity_sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 0555c74c-0471-5c11-8767-f25f48c65af1
+		summarizeBy: none
+		sourceColumn: ethnicity_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Broad ethnic group; Not stated and Not known are grouped together.
+	column ethnic_group_broad
+		dataType: string
+		lineageTag: 90d8271b-0aa0-53b8-bb57-42b56e915131
+		summarizeBy: none
+		sourceColumn: ethnic_group_broad
+		sortByColumn: ethnic_group_broad_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Sort order.
+	column ethnic_group_broad_sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 71cd0fcf-4a08-594f-a144-ae2b5a13b33c
+		summarizeBy: none
+		sourceColumn: ethnic_group_broad_sort
+
+		annotation SummarizationSetBy = User
+
+	/// TRUE for Not stated and Not known.
+	column is_not_stated
+		dataType: boolean
+		lineageTag: 1511eba8-912f-5c7b-a296-9ac52f7b5481
+		summarizeBy: none
+		sourceColumn: is_not_stated
+
+		annotation SummarizationSetBy = User
+
+	partition dim_ethnicity = m
+		mode: import
+		source =
+				let
+				    Source = fnGetCsv("reference/ethnicity.csv", null),
+				    Typed = Table.TransformColumnTypes(Source, {{"breakdown_key", type text}, {"ethnicity", type text}, {"ethnicity_sort", Int64.Type},
+				        {"ethnic_group_broad", type text}, {"ethnic_group_broad_sort", Int64.Type}, {"is_not_stated", type text}}),
+				    Flag = Table.TransformColumns(Typed, {{"is_not_stated", each _ = "Y", type logical}})
+				in
+				    Flag
+
+	annotation PBI_ResultType = Table
+

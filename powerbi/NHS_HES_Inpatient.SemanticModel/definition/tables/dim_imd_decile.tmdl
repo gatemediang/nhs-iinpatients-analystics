@@ -1,0 +1,66 @@
+/// Index of Multiple Deprivation deciles of the patient's area of residence. Decile 1 is the most deprived 10%. Deciles hold roughly equal populations, so crude counts are a fair first comparison; figures are not age-standardised.
+table dim_imd_decile
+	lineageTag: c90a2764-6e85-5231-bf87-a9c0dc801876
+
+	/// Key to fact_national_breakdown.
+	column breakdown_key
+		dataType: string
+		isHidden
+		lineageTag: 39d7e690-1e88-5b18-acbb-118009af35ce
+		summarizeBy: none
+		sourceColumn: breakdown_key
+
+		annotation SummarizationSetBy = User
+
+	/// IMD decile as published.
+	column imd_decile
+		dataType: string
+		lineageTag: a70cbab4-ab40-5ee2-9518-ad479a89b0e3
+		summarizeBy: none
+		sourceColumn: imd_decile
+		sortByColumn: decile_number
+
+		annotation SummarizationSetBy = User
+
+	/// 1 = most deprived, 10 = least deprived.
+	column decile_number
+		dataType: int64
+		formatString: 0
+		lineageTag: 3e622d91-eb7b-5081-b5c7-b218d9126e2c
+		summarizeBy: none
+		sourceColumn: decile_number
+
+		annotation SummarizationSetBy = User
+
+	/// Short axis label (D1 most ... D10 least).
+	column imd_short_label
+		dataType: string
+		lineageTag: 29c0c4f8-bd61-59ac-8fc3-2c3ca41f1a89
+		summarizeBy: none
+		sourceColumn: imd_short_label
+		sortByColumn: decile_number
+
+		annotation SummarizationSetBy = User
+
+	/// More or less deprived half.
+	column deprivation_half
+		dataType: string
+		lineageTag: cd6da622-5d53-56e9-b5d4-2b4d5634b9ba
+		summarizeBy: none
+		sourceColumn: deprivation_half
+
+		annotation SummarizationSetBy = User
+
+	partition dim_imd_decile = m
+		mode: import
+		source =
+				let
+				    Source = fnGetCsv("reference/imd_deciles.csv", null),
+				    Typed = Table.TransformColumnTypes(Source, {{"breakdown_key", type text}, {"imd_decile", type text}, {"decile_number", Int64.Type},
+				        {"imd_short_label", type text}, {"deprivation_half", type text}}),
+				    Upper = Table.TransformColumns(Typed, {{"breakdown_key", Text.Upper, type text}})
+				in
+				    Upper
+
+	annotation PBI_ResultType = Table
+

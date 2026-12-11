@@ -1,0 +1,13 @@
+role 'Region Manager'
+	modelPermission: read
+
+	tablePermission dim_organisation =
+			VAR _regions =
+			    CALCULATETABLE ( VALUES ( security_user_region[region_name] ), security_user_region[user_principal_name] = USERPRINCIPALNAME () )
+			RETURN
+			    [region_name] IN _regions
+
+	tablePermission security_user_region = [user_principal_name] = USERPRINCIPALNAME ()
+
+	annotation PBI_Id = a0c493c36ef343e6b4ea3218c6f79682
+

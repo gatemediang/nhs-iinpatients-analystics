@@ -1,0 +1,60 @@
+/// Procedures file (hosp-epis-stat-admi-proc). England only, by OPCS-4 main procedure code at 3 and 4 characters. Cannot be split by provider.
+table fact_procedure
+	lineageTag: e01f5dc5-c174-540b-a3db-b074f87aa04f
+
+	/// Category|code. Joins to dim_opcs.
+	column opcs_key
+		dataType: string
+		isHidden
+		lineageTag: 7c06721b-6591-51a5-8e69-394e349d63a5
+		summarizeBy: none
+		sourceColumn: opcs_key
+
+		annotation SummarizationSetBy = User
+
+	/// Standardised HES measure code.
+	column measure_code
+		dataType: string
+		isHidden
+		lineageTag: d047ae7c-a8dd-5f64-91f0-3245fd724561
+		summarizeBy: none
+		sourceColumn: measure_code
+
+		annotation SummarizationSetBy = User
+
+	/// Published value; null when suppressed.
+	column value
+		dataType: double
+		isHidden
+		formatString: #,##0.00
+		lineageTag: e0dc8b68-c944-5e09-8d72-5627cc0e1bab
+		summarizeBy: sum
+		sourceColumn: value
+
+		annotation SummarizationSetBy = User
+
+	/// TRUE when suppressed by NHS England.
+	column is_suppressed
+		dataType: boolean
+		isHidden
+		lineageTag: d25179c3-2461-5c46-a576-a4f9268a94dc
+		summarizeBy: none
+		sourceColumn: is_suppressed
+
+		annotation SummarizationSetBy = User
+
+	partition fact_procedure = m
+		mode: import
+		source =
+				let
+				    Source = fnGetCsv("hosp-epis-stat-admi-proc-2024-25.csv", null),
+				    Key = Table.AddColumn(Source, "opcs_key", each Text.Trim([Category]) & "|" & Text.Trim([Code]), type text),
+				    Code = Table.AddColumn(Key, "measure_code", each fnConformMeasure([Measure]), type text),
+				    Value = Table.AddColumn(Code, "value", each fnToNumber([Measure Value]), type nullable number),
+				    Suppressed = Table.AddColumn(Value, "is_suppressed", each Text.Trim([Measure Value]) = "*", type logical),
+				    Final = Table.SelectColumns(Suppressed, {"opcs_key", "measure_code", "value", "is_suppressed"})
+				in
+				    Final
+
+	annotation PBI_ResultType = Table
+

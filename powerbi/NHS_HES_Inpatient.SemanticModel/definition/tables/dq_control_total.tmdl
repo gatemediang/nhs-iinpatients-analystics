@@ -1,0 +1,104 @@
+/// Expected control totals, reconciliations and row counts from the project brief. The DQ measures compute the actual value for each check from the model so the Data Quality page shows PASS or FAIL.
+table dq_control_total
+	lineageTag: db64074f-830f-52d3-a0f8-69fa210ac3f5
+
+	/// Check identifier.
+	column check_id
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 0e17b4f4-1ee7-5e95-9fee-b01ed5d71939
+		summarizeBy: none
+		sourceColumn: check_id
+
+		annotation SummarizationSetBy = User
+
+	/// Control total, Reconciliation or Row count.
+	column check_group
+		dataType: string
+		lineageTag: 4ebbd26c-993d-59a5-ab29-2548956a678a
+		summarizeBy: none
+		sourceColumn: check_group
+
+		annotation SummarizationSetBy = User
+
+	/// What is being checked.
+	column check_name
+		dataType: string
+		lineageTag: 6938c3b5-6ac3-5a35-8ebf-59ec5086adf4
+		summarizeBy: none
+		sourceColumn: check_name
+		sortByColumn: check_id
+
+		annotation SummarizationSetBy = User
+
+	/// Expected value from the brief or source file.
+	column expected_value
+		dataType: double
+		isHidden
+		formatString: #,##0.00
+		lineageTag: 28e37070-2299-5aa4-aa17-867ce418df71
+		summarizeBy: sum
+		sourceColumn: expected_value
+
+		annotation SummarizationSetBy = User
+
+	/// Allowed relative difference (0.005 = 0.5% for rounded provider sums).
+	column tolerance_pct
+		dataType: double
+		isHidden
+		formatString: 0.0%
+		lineageTag: 3d248c4b-ec01-506d-b807-43c860ef78d1
+		summarizeBy: none
+		sourceColumn: tolerance_pct
+
+		annotation SummarizationSetBy = User
+
+	/// count, days, ratio or rows.
+	column unit
+		dataType: string
+		lineageTag: 9f867664-541b-5b6b-9d30-ca9fae90b902
+		summarizeBy: none
+		sourceColumn: unit
+
+		annotation SummarizationSetBy = User
+
+	partition dq_control_total = m
+		mode: import
+		source =
+				let
+				    Source = #table(
+				        type table [check_id = Int64.Type, check_group = text, check_name = text, expected_value = number, tolerance_pct = number, unit = text],
+				        {
+				            {1, "Control total", "England FCEs", 22555615, 0, "count"},
+				            {2, "Control total", "England FAEs", 18468856, 0, "count"},
+				            {3, "Control total", "England day case FCEs", 8661338, 0, "count"},
+				            {4, "Control total", "England emergency FAEs", 6614976, 0, "count"},
+				            {5, "Control total", "England waiting list FAEs", 7322118, 0, "count"},
+				            {6, "Control total", "England planned FAEs", 2638492, 0, "count"},
+				            {7, "Control total", "England mean elective wait (days)", 83.6, 0.001, "days"},
+				            {8, "Control total", "England median elective wait (days)", 34, 0, "days"},
+				            {9, "Control total", "England waited 18 months plus", 72587, 0, "count"},
+				            {10, "Control total", "South West waited 18 months plus", 31415, 0, "count"},
+				            {11, "Control total", "RH8 waited 18 months plus", 27640, 0, "count"},
+				            {12, "Control total", "Most deprived decile emergency FAEs", 832523, 0, "count"},
+				            {13, "Control total", "Least deprived decile emergency FAEs", 521340, 0, "count"},
+				            {14, "Control total", "Deprivation emergency ratio", 1.6, 0.005, "ratio"},
+				            {15, "Control total", "Waiting list to planned admission ratio", 2.78, 0.005, "ratio"},
+				            {16, "Reconciliation", "Provider FCEs sum vs England (rounded values)", 22555615, 0.005, "count"},
+				            {17, "Reconciliation", "Provider 18m+ sum vs England (rounded values)", 72587, 0.005, "count"},
+				            {18, "Reconciliation", "Wait bands sum (England, about 6.1m)", 6096562, 0, "count"},
+				            {19, "Reconciliation", "Provider table England FCEs vs planning file", 22555615, 0, "count"},
+				            {20, "Reconciliation", "Diagnosis file 3-char FCEs vs England", 22555615, 0, "count"},
+				            {21, "Reconciliation", "Procedure file 3-char FCEs vs England", 22555615, 0, "count"},
+				            {22, "Row count", "Planning file rows (pla)", 66323, 0, "rows"},
+				            {23, "Row count", "Other breakdowns rows (oth)", 27969, 0, "rows"},
+				            {24, "Row count", "Procedure rows (proc)", 369250, 0, "rows"},
+				            {25, "Row count", "Diagnosis rows (diag)", 508002, 0, "rows"},
+				            {26, "Row count", "Suppressed values in planning file", 5231, 0, "rows"}
+				        })
+				in
+				    Source
+
+	annotation PBI_ResultType = Table
+

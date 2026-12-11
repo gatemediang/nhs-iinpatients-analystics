@@ -1,0 +1,18 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.1.0/schema.json",
+  "pageOrder": [
+    "p00_home",
+    "p01_exec",
+    "p02_regional",
+    "p03_waits",
+    "p04_provider",
+    "p05_eye",
+    "p06_equity",
+    "p07_clinical",
+    "p08_demographics",
+    "p09_dq",
+    "p10_method",
+    "p11_provider_detail"
+  ],
+  "activePageName": "p00_home"
+}

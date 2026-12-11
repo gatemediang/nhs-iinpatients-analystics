@@ -1,0 +1,76 @@
+relationship 95eea53b-b767-5593-9097-82a1f32ce646
+	fromColumn: fact_org_measure.org_code
+	toColumn: dim_organisation.org_code
+
+relationship 0dc986be-0bc3-5a15-887e-711ccd46491e
+	fromColumn: fact_org_measure.measure_code
+	toColumn: dim_measure.measure_code
+
+relationship e5dade08-d50d-53b6-9859-451031e17439
+	fromColumn: fact_org_measure.measure_code
+	toColumn: dim_wait_band.measure_code
+
+relationship b52ecd78-2ee7-5625-b364-e5ac9d638513
+	fromColumn: fact_org_measure.measure_code
+	toColumn: dim_age_band.measure_code
+
+relationship ac7e5e9f-ef99-52f6-9122-a275d46d57a7
+	fromColumn: fact_org_measure.measure_code
+	toColumn: dim_procedure_group.measure_code
+
+relationship 771a8d24-d9c4-59a7-9299-823a3955ef58
+	fromColumn: fact_org_measure.measure_code
+	toColumn: dim_diagnosis_chapter.measure_code
+
+relationship ffe50dab-cf33-5b49-92cf-eeb6873236b6
+	fromColumn: fact_org_measure.measure_code
+	toColumn: dim_external_cause.measure_code
+
+relationship 830b18a6-5e6e-51ca-9d03-f8b21634cdfa
+	fromColumn: fact_org_measure.measure_code
+	toColumn: dim_specialty.specialty_code
+
+relationship 19a60b65-e3a5-5358-a366-a7833672288f
+	fromColumn: fact_national_breakdown.measure_code
+	toColumn: dim_measure.measure_code
+
+relationship 9ef107b7-cbaa-5fbc-9e5d-dafa89472f4e
+	fromColumn: fact_national_breakdown.measure_code
+	toColumn: dim_age_band.measure_code
+
+relationship 35e32a9d-2c55-570a-aaf3-f24c29630fad
+	fromColumn: fact_national_breakdown.breakdown_key
+	toColumn: dim_imd_decile.breakdown_key
+
+relationship a51c3b0e-3d29-57dd-b6de-a190f9c2dcfe
+	fromColumn: fact_national_breakdown.breakdown_key
+	toColumn: dim_ethnicity.breakdown_key
+
+relationship 5f073570-7d1d-5952-bc24-c3688df46649
+	fromColumn: fact_national_breakdown.breakdown_key
+	toColumn: dim_specialty.breakdown_key
+
+relationship c242c9a1-131d-56d2-b910-4e7fe4fb4a0a
+	fromColumn: fact_procedure.measure_code
+	toColumn: dim_measure.measure_code
+
+relationship a4b59157-9157-5e70-b919-a02230a5fcf0
+	fromColumn: fact_procedure.opcs_key
+	toColumn: dim_opcs.opcs_key
+
+relationship c222e970-855a-5306-88cf-6a035da9eaf9
+	fromColumn: fact_diagnosis.measure_code
+	toColumn: dim_measure.measure_code
+
+relationship 22cb772b-d244-5fe2-8d24-840bd772e392
+	fromColumn: fact_diagnosis.icd10_key
+	toColumn: dim_icd10.icd10_key
+
+relationship b6156b5a-1d47-571d-82af-4f090c831308
+	fromColumn: fact_provider_table.org_code
+	toColumn: dim_organisation.org_code
+
+relationship 04c21b3b-eca9-5a25-a591-ff0fe9fd2475
+	fromColumn: fact_provider_table.measure_code
+	toColumn: dim_measure.measure_code
+

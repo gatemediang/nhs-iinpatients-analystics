@@ -1,20 +1,20 @@
 # NHS HES Inpatient Admissions Analytics — Power BI Intelligence Platform
 
 > **Hospital Episode Statistics (HES) · Admitted Patient Care · England · Financial Year 2024/25**
-> A complete T-SQL/Power BI data model and analytics platform built on 22.5 million NHS inpatient episodes across 590 provider organisations.
+> A complete T-SQL/Power BI data model and analytics platform built on 22.5 million NHS inpatient episodes across 573 provider organisations with published activity.
 
 ---
 Report Design Live: https://gatemediang.github.io/nhs-iinpatients-analystics/
 ## Table of Contents
 
 1. [Project Overview](#project-overview)
-2. [The Problem This Analysis Solves](#the-problem-this-analysis-solves)
-3. [Data Source](#data-source)
-4. [Data Dictionary](#data-dictionary)
-5. [T-SQL Reference](#t-sql-reference)
-6. [Power BI Model Architecture](#power-bi-model-architecture)
-7. [DAX Measures Reference](#dax-measures-reference)
-8. [Calculated Columns Reference](#calculated-columns-reference)
+2. [Power BI Report (PBIP)](#power-bi-report-pbip)
+3. [The Problem This Analysis Solves](#the-problem-this-analysis-solves)
+4. [Data Source](#data-source)
+5. [Data Dictionary](#data-dictionary)
+6. [T-SQL Reference](#t-sql-reference)
+7. [Power BI Model Architecture](#power-bi-model-architecture)
+8. [DAX Measures Reference](#dax-measures-reference)
 9. [Key Insights & Findings](#key-insights--findings)
 10. [Report Design Guide](#report-design-guide)
 11. [Data Quality Notes](#data-quality-notes)
@@ -33,13 +33,64 @@ This project delivers a documented Power BI analytical model built on NHS Englan
 | **Total FCEs analysed** | 22,555,615 |
 | **Total FAEs analysed** | 18,468,856 |
 | **Total Bed Days** | 48,360,197 |
-| **NHS Provider Organisations** | 590 |
-| **DAX Measures** | 54 (across 7 display folders) |
-| **Calculated Columns** | 22 (across 4 fact tables) |
-| **Model Tables** | 12 (5 fact, 2 dimension/bridge, 4 hidden reference, 1 measures table) |
-| **Relationships** | 7 |
+| **Provider organisations with published FCEs** | 573 |
+| **DAX Measures** | 130 (122 visible, in 9 display folders plus hidden helpers) |
+| **Model Tables** | 23 (6 fact, 13 dimension, 1 control-total table, 1 RLS mapping, 3 parameter tables, 1 measures table) |
+| **Relationships** | 19 (all single direction, many-to-one) |
+| **Report pages** | 12 (11 visible + 1 drill-through) |
+| **Data quality checks** | 26 control totals, all passing |
 | **Reporting Period** | April 2024 – March 2025 |
 | **Data Source** | NHS England — NHS Digital HES |
+
+---
+
+## Power BI Report (PBIP)
+
+The Power BI version of the [web report](https://gatemediang.github.io/nhs-iinpatients-analystics/) is in [`powerbi/`](powerbi/) as a Power BI Project (PBIP): a TMDL semantic model and a PBIR report, both plain text so every change is reviewable in git.
+
+| Path | Contents |
+|------|----------|
+| `powerbi/NHS_HES_Inpatient.pbip` | Open this in Power BI Desktop |
+| `powerbi/NHS_HES_Inpatient.SemanticModel/` | TMDL model: tables, Power Query, relationships, measures, RLS role |
+| `powerbi/NHS_HES_Inpatient.Report/` | PBIR report: 12 pages, one JSON file per visual |
+| `powerbi/theme/nhs-theme.json` | NHS Identity colour theme |
+| `powerbi/tools/build_model.py`, `build_report.py` | Python generators that write the model and report (re-run after editing) |
+| `data/reference/` | Lookup tables: NHS ODS trust list (provider to region), main specialty codes, ICD-10 and OPCS-4 chapters, measure catalogue, band lookups |
+
+**Refresh with no gateway.** Power Query reads every CSV from `raw.githubusercontent.com` through one parameter (`GitHubDataPath`) and the function `fnGetCsv`. The source is a public web address, so scheduled refresh works in the Power BI Service with anonymous credentials and the privacy level set to Public. No on-premises gateway is needed.
+
+**Data quality is built in.** The table `dq_control_total` holds 26 expected values from the project brief (England FCEs 22,555,615, 18 months plus 72,587, RH8 27,640, deprivation ratio 1.60 and others) and row counts for each file. The `DQ Actual` measure recomputes each one from the model, and the Data Quality page shows PASS or FAIL. All 26 pass. Published values are matched exactly. Sums of NHS-rounded provider values are allowed 0.5%.
+
+**Governance.**
+- Every measure lives in `_Measures` with a description and format string.
+- One hidden helper (`_Org Level`) picks England, region or provider rows, so published levels are never added together.
+- The `Region Manager` role uses dynamic row-level security: `USERPRINCIPALNAME()` is looked up in `security_user_region`. The example users are `@example.org` placeholders; replace them with real accounts.
+
+**Report pages:**
+
+| Page | What it answers |
+|------|-----------------|
+| Home | Headline cards, navigation tiles, key findings, DQ status |
+| Executive Summary | Activity, admission mix, regional FCEs, wait band profile (region slicer) |
+| Regional Benchmarking | Seven NHS England regions on a metric chosen with a field parameter; Wales excluded |
+| Elective Long Waits | Wait band distribution and share, 18 months plus by region, what-if reduction |
+| Provider Benchmarking and Outliers | Scatter of waiting list admissions vs mean wait, IQR outlier flag, RH8 note, ranked table |
+| Independent Sector Eye Care | CHEC, SpaMedica, Optegra, Newmedica vs NHS trusts; CHEC Preston highlighted |
+| Deprivation and Health Equity | IMD gradient (field parameter), FCE and bed day burden, ethnicity |
+| Clinical Demand | ICD-10 chapters, OPCS-4 groups, day case rate by procedure, specialty x age heatmap |
+| Demographics | Age bands, gender, ethnicity, life stage |
+| Data Quality | Control totals, completeness, suppression, provider table reconciliation |
+| Methodology and Limitations | Definitions, caveats and sources |
+| Provider Detail (drill-through) | Right-click any provider > Drill through |
+
+**Changes from the earlier measure list.** These were changed on purpose:
+- *Long Wait Severity Score* was dropped because it has no published definition.
+- *FCEs per Bed Day* was dropped. It is the inverse of Bed Days per FCE.
+- The ">40 high pressure" threshold on the emergency index was dropped because it has no source.
+- The "NHS Target" lines on the web page (30% and 63 days) are not reproduced because they have no source.
+- The `SES_*` measures are described as spells with zero bed days, not as an Outcomes Framework indicator.
+
+**Row counts.** The figure of 972,151 fact rows in the brief is the four long files (66,323 + 27,969 + 369,250 + 508,002 = 971,544) plus the 607 raw lines of the provider tab file. The model checks each file's count separately.
 
 ---
 
@@ -53,14 +104,14 @@ In 2024/25, 72,587 elective admissions in England followed a wait of more than 1
 
 Long waits are not spread evenly. The South West recorded 31,415 of the 72,587, but most of these come from a single provider (see Insight 1), so regional comparisons need provider-level drill-down before conclusions are drawn.
 
-**This model supports this by:** wait band measures from under 1 month to 18 months+, a Long Wait Severity Score, regional and provider comparison visuals, and a What-If parameter for modelling reductions in long waits.
+**This model supports this by:** wait band measures from under 1 month to 18 months+, the 18 months plus share of long waits, regional and provider comparison visuals, and a What-If parameter for modelling reductions in long waits.
 
 
 
 ### 2. Health Inequalities — Deprivation & Ethnicity
 Emergency admissions rise steadily from the least to the most deprived decile: 832,523 in the most deprived 10% against 521,340 in the least deprived, a ratio of 1.60. The most deprived decile also accounts for 1,921,388 more bed days. Figures are crude counts and are not age-standardised. Additionally, 13% of FCE records have ethnicity coded as Not Stated or Not Known, making equity analysis incomplete.
 
-**This model solves it by:** Providing a full 10-decile IMD deprivation analysis, a Deprivation Emergency Ratio measure, Ethnic Group Broad calculated columns, and Ethnicity Missing Rate % as a data quality indicator.
+**This model solves it by:** Providing a full 10-decile IMD deprivation analysis, a Deprivation Emergency Ratio measure, a broad ethnic group column in `dim_ethnicity`, and Ethnicity Not Stated Rate % as a data quality indicator.
 
 ### 3. Operational Inefficiency — Day Case Rate
 Day cases make up 38.4% of all FCEs in England (8,661,338 of 22,555,615). That figure includes emergency admissions and medical episodes, so it reflects case mix and cannot be compared with day surgery benchmarks, which apply only to selected elective procedures. The useful question is procedure-specific: for procedures suitable for day surgery, which providers treat a lower share of patients as day cases than their peers? Without provider-level visibility on specific procedures, those differences cannot be identified.
@@ -71,12 +122,12 @@ Day cases make up 38.4% of all FCEs in England (8,661,338 of 22,555,615). That f
 
 | Problem | How the Model Addresses It |
 |---------|---------------------------|
-| Ageing demand — 27.5% of FCEs are patients aged 75+ | Elderly FCEs 75 Plus measure + age band calculated columns |
+| Ageing demand — 27.5% of FCEs are patients aged 75+ | FCEs Aged 75 Plus measure + `dim_age_band` groupings |
 | Gender equity — female admissions 21% higher than male | Male FCEs / Female FCEs / Female % of FCEs measures |
 | Clinical pathway — 40% of FCEs have no procedure (medical burden) | No Procedure FCEs measure flagging invisible demand |
 | Disease burden — Cancer & Digestive jointly represent 27.3% of all FAEs | 7 clinical diagnosis chapter measures (ICD-10) |
-| Provider variation — 590 providers with unknown performance spread | Emergency Admission Index + Bed Days per FCE benchmarking |
-| Emergency demand — 35.8% of all admissions are unplanned | Emergency Rate % + SES Emergency Spells measures |
+| Provider variation — 590 providers with unknown performance spread | Provider Benchmarking page: IQR outlier flag on mean wait, Emergency Admissions per 100 FCEs, Bed Days per FCE |
+| Emergency demand — 35.8% of all admissions are unplanned | Emergency Rate % + Zero Bed Day Emergency Spells measures |
 
 ---
 
@@ -166,25 +217,15 @@ The full SQL implementation and query patterns are documented in [T-SQL.md](T-SQ
 | `MONTHS9_12_Sum` | Waited 9–12 Months | Elective admissions after a 9–12 month wait from decision to admit | Count |
 | `MONTHS12_18_Sum` | Waited 12–18 Months | Elective admissions after a 12–18 month wait from decision to admit | Count |
 | `MONTHS18_ABOVE_Sum` | Waited 18+ Months | Elective admissions after a wait of more than 18 months from decision to admit | Count |
-| `SES_ELECTIVE_NDC_ZEPIDUR` | SES Elective | Spell Equivalent Spells — Elective (NHS Outcomes Framework) | Count |
-| `SES_EMERGENCY_NDC_ZEPIDUR` | SES Emergency | Spell Equivalent Spells — Emergency (NHS Outcomes Framework) | Count |
+| `SES_ELECTIVE_NDC_ZEPIDUR` | SES Elective | Elective spells with zero bed days (same-day discharge) | Count |
+| `SES_EMERGENCY_NDC_ZEPIDUR` | SES Emergency | Emergency spells with zero bed days (same-day discharge) | Count |
 | `SES_OTHER_NDC_ZEPIDUR` | SES Other | Spell Equivalent Spells — Other | Count |
 | `Age_0_Sum` through `Age_90_Over_Sum` | Age Band FCEs | FCEs by single year or 5-year age band | Count |
 | `A00_B99` through `Z00_Z99` | ICD-10 Chapter FAEs | FAEs by ICD-10 diagnosis chapter code | Count |
 | `No_Procedure_Sum` | No Procedure FCEs | FCEs with no recorded surgical procedure | Count |
 | `Arteries_Veins_Sum` through `Upper_Female_Genital_Sum` | Procedure Group FCEs | FCEs by OPCS-4 procedure grouping | Count |
 
-#### Calculated Columns (added by this model)
-
-| Column | Data Type | Description |
-|--------|-----------|-------------|
-| `NHS Financial Year` | Text | Converts `REPORTING_PERIOD` integer to label e.g. `2024/25` |
-| `Org Level Full Name` | Text | Human-readable label for `ORG_LEVEL` codes |
-| `Is England Level` | Boolean | TRUE for England-level rows |
-| `Is Region Level` | Boolean | TRUE for commissioning region rows |
-| `Is Provider Level` | Boolean | TRUE for individual NHS provider rows |
-| `Measure Value Numeric` | Decimal | Converts text `MEASURE_VALUE` to number; suppressed `*` values → BLANK |
-| `Measure Category` | Text | Groups MEASURE values into analytical domains: Activity Volume, Admission Type, Gender, Wait & LOS Metrics, Age Band, Wait Band, SES Duration, Diagnosis/Procedure |
+> In the Power BI model, the derived fields live in conformed dimension tables (see Power BI Model Architecture) rather than calculated columns on the fact tables.
 
 ---
 
@@ -211,17 +252,7 @@ The full SQL implementation and query patterns are documented in [T-SQL.md](T-SQ
 | `TRETSPEF` | Treatment Specialty — the specialty that actually provided treatment | Same numeric codes as MAINSPEF |
 | `CAUSE_3` | ICD-10 external cause of injury (V/W/X/Y codes) | `Assault_Sum`, `Complication_Medical_Surgi_Sum`, `No_Ext_Cause_Sum` |
 
-#### Calculated Columns (added by this model)
-
-| Column | Data Type | Description |
-|--------|-----------|-------------|
-| `IMD Sort Order` | Integer | 1=Most Deprived → 10=Least Deprived. Required for correct chart axis ordering |
-| `Ethnic Group Broad` | Text | Maps 18 ONS ethnicity descriptions to 7 broad groups: White, Mixed, Asian, Black, Chinese, Other Ethnic Group, Unknown |
-| `Is Ethnic Minority` | Boolean | TRUE for known non-White ethnic groups |
-| `Category Full Name` | Text | Human-readable label for Category codes |
-| `Is Deprivation Row` | Boolean | TRUE when Category = IMD_Decile |
-| `Is Ethnicity Row` | Boolean | TRUE when Category = ETHNICITY |
-| `Is Specialty Row` | Boolean | TRUE when Category is MAINSPEF or TRETSPEF |
+> In the Power BI model, the derived fields live in conformed dimension tables (see Power BI Model Architecture) rather than calculated columns on the fact tables.
 
 ---
 
@@ -266,13 +297,7 @@ The full SQL implementation and query patterns are documented in [T-SQL.md](T-SQ
 | Y | Subsidiary classification |
 | Z | Subsidiary classification (sites) |
 
-#### Calculated Columns (added by this model)
-
-| Column | Data Type | Description |
-|--------|-----------|-------------|
-| `Procedure Code Level` | Text | Human-readable label: `OPCS-3 (3-digit chapter)` or `OPCS-4 (4-digit detailed)` |
-| `Procedure Chapter` | Text | First letter of OPCS code = procedure chapter (A–Z) |
-| `Measure Type Group` | Text | Groups Measure values: Total Count, Gender Split, Age Band, Admission Type, Duration Metric, Other |
+> In the Power BI model, the derived fields live in conformed dimension tables (see Power BI Model Architecture) rather than calculated columns on the fact tables.
 
 ---
 
@@ -315,15 +340,7 @@ The full SQL implementation and query patterns are documented in [T-SQL.md](T-SQ
 | U00–U89 | Special Purposes (incl. COVID-19) | Other | No |
 | Z00–Z99 | Factors Influencing Health Status | Other | No |
 
-#### Calculated Columns (added by this model)
-
-| Column | Data Type | Description |
-|--------|-----------|-------------|
-| `Diagnosis Code Level` | Text | `ICD-10 (3-digit chapter)` or `ICD-10 (4-digit detailed)` |
-| `ICD10 Chapter Letter` | Text | First letter of ICD-10 code = clinical chapter (A–Z) |
-| `Is Maternity Code` | Boolean | TRUE for O and P chapter codes |
-| `Is Mental Health Code` | Boolean | TRUE for F chapter codes |
-| `Is Cancer Code` | Boolean | TRUE for C and D chapter codes |
+> In the Power BI model, the derived fields live in conformed dimension tables (see Power BI Model Architecture) rather than calculated columns on the fact tables.
 
 ---
 
@@ -336,237 +353,251 @@ The full SQL implementation and query patterns are documented in [T-SQL.md](T-SQ
 | `Column2` | Text | NHS Provider Organisation Name |
 | `Column3–Column50` | Various | Unnamed metric columns — require reshaping in Power Query before use |
 
-> **Note:** This table requires unpivoting and column renaming in Power Query before it can be used in visualisations. The current model retains it in wide format.
+> **Note:** Power Query names the 50 columns, maps the Total row to ENGLAND and unpivots the table into `fact_provider_table` (organisation x measure). It is used to reconcile against the planning file.
 
 ---
 
-### Dimension Tables
+### Dimension and Support Tables
 
-### `Calendar` — NHS Financial Year Calendar
-**Description:** Date dimension covering April 2019 to March 2026. 2,557 rows. Marked as Date Table on the `Date` column. Bridges to fact tables via `_NHS_Year_Lookup`.
-
-| Column | Data Type | Description |
-|--------|-----------|-------------|
-| `Date` | Date | Primary key — one row per calendar day |
-| `Year` | Integer | Calendar year (e.g. 2024) |
-| `Month Number` | Integer | Month as integer 1–12 |
-| `Month Name` | Text | Full month name (e.g. April). Sorted by Month Number |
-| `Month Short` | Text | 3-letter month abbreviation (e.g. Apr) |
-| `Quarter Number` | Integer | Calendar quarter 1–4 |
-| `Quarter` | Text | Calendar quarter label (e.g. Q1). Sorted by Quarter Number |
-| `NHS Year` | Text | NHS financial year (e.g. 2024/25) |
-| `NHS Year Label` | Text | Compact FY label (e.g. FY2024) |
-| `Week Number` | Integer | ISO week number 1–53 |
-| `Day of Week` | Text | Full day name (e.g. Monday). Sorted by Day Number |
-| `Day Number` | Integer | Day of week: 1=Monday, 7=Sunday |
-| `Is Weekend` | Boolean | TRUE for Saturday and Sunday |
-| `Is Weekday` | Boolean | TRUE for Monday to Friday |
-| `Month Year` | Text | Axis label (e.g. Apr 2024). Sorted by YYYYMM |
-| `YYYYMM` | Integer | Numeric sort key (e.g. 202404) |
-| `Day Name Short` | Text | 3-letter day abbreviation (e.g. Mon) |
-| `Month Sort` | Integer | Hidden numeric sort key for Month Name |
-
----
-
-### `_NHS_Year_Lookup` — Financial Year Bridge Table
-**Description:** Bridge table with exactly one row per NHS financial year. Provides a unique key that enables clean Many-to-One relationships between the Calendar and fact tables without Many-to-Many cardinality issues.
-
-| Column | Data Type | Description |
-|--------|-----------|-------------|
-| `NHS_Year` | Text | **Unique key** — NHS financial year (e.g. 2024/25) |
-| `NHS_Year_Label` | Text | Short FY label (e.g. FY2024) |
-| `Start_Year` | Integer | Calendar year the financial year starts (e.g. 2024) |
-| `End_Year` | Integer | Calendar year the financial year ends (e.g. 2025) |
-| `Is_Current_Year` | Boolean | TRUE for the current reporting year (2024/25) |
-
----
-
-### Hidden Reference Tables
-
-### `_Specialty_Ref` *(Hidden in Model View)*
-**Description:** Maps 40+ MAINSPEF/TRETSPEF numeric specialty codes to human-readable names and clinical groups.
-
-| Column | Description |
-|--------|-------------|
-| `Specialty_Code` | MAINSPEF/TRETSPEF numeric code as text (join key) |
-| `Specialty_Name` | Human-readable name (e.g. General Medicine, Geriatrics) |
-| `Specialty_Group` | Clinical grouping: Surgery, Medicine, Emergency, Oncology, Women & Children, Mental Health, Diagnostics, Support |
-| `Is_Emergency_Specialty` | TRUE for primarily emergency-facing specialties |
-
-### `_Diagnosis_Ref` *(Hidden in Model View)*
-**Description:** Maps 21 ICD-10 diagnosis chapter codes to clinical names and groups.
-
-| Column | Description |
-|--------|-------------|
-| `Chapter_Code` | ICD-10 chapter code as used in MEASURE column (e.g. C00_D48) |
-| `Chapter_Name` | Full ICD-10 chapter name |
-| `Chapter_Group` | Clinical grouping: Oncology, Cardiovascular, Respiratory, Mental Health, Maternity, Injury, etc. |
-| `Is_Preventable` | TRUE for chapters with significant preventable component |
-
-### `_IMD_Deprivation_Bridge` *(Hidden in Model View)*
-**Description:** Provides sortable deprivation decile labels for correct chart axis ordering.
-
-| Column | Description |
-|--------|-------------|
-| `IMD_Code` | Exact text match to Code column in oth table |
-| `IMD_Sort_Order` | 1=Most Deprived, 10=Least Deprived |
-| `IMD_Label_Short` | Short display label (e.g. Decile 1 - Most Deprived) |
-| `IMD_Group` | Most Deprived / More Deprived / Less Deprived / Least Deprived |
-| `Is_Most_Deprived_Half` | TRUE for deciles 1–5 |
-
-### `_Ethnicity_Groups` *(Hidden in Model View)*
-**Description:** Maps 18 ONS ethnicity descriptions to 7 broad groups.
-
-| Column | Description |
-|--------|-------------|
-| `Ethnicity_Detail` | Exact ONS ethnicity description (join key) |
-| `Ethnicity_Broad_Group` | White / Mixed / Asian / Black / Chinese / Other / Unknown |
-| `Ethnicity_Sort` | Sort order 1–7 for consistent chart ordering |
-| `Is_Ethnic_Minority` | TRUE for all non-White known ethnicity groups |
-
-### `_Measures` — Dedicated Measures Container *(Not hidden)*
-**Description:** Empty table that holds all 54 DAX measures. Contains one hidden placeholder column. Measures are organised into 7 display folders for easy navigation in the Fields pane.
-
----
+All lookups are loaded by Power Query from `data/reference/` on GitHub. Fields are never typed into the model by hand.
 
 ## Power BI Model Architecture
 
-```
-Calendar ──────────────────────────────────────────────────────────────┐
-    │ NHS Year (Many)                                                   │
-    │ ↓                                                                 │
-_NHS_Year_Lookup                                                        │
-    │ NHS_Year (One)     (One)                                          │
-    │ ↓                  ↓                                              │
-    │ NHS Financial Year (Many)                                         │
-    │ hosp-epis-stat-admi-pla-2024-25 ──── UID (1:1) ──── hosp-epis-stat-admi-proc-2024-25
-    │                                  └── UID (1:1) ──── hosp-epis-stat-admi-oth-2024-25
-    │                                  └── UID (1:1*) ─── hosp-epis-stat-admi-diag-2024-25
-    └──────────────────────────────────────────────────────────────────┘
+Star schema with natural keys. Fact tables relate many-to-one to the dimensions, with single-direction filters. Dimensions keyed on measure code (`dim_wait_band`, `dim_age_band`, `dim_procedure_group`, `dim_diagnosis_chapter`, `dim_external_cause`, `dim_specialty`) slice the long planning file by measure. England, region and provider rows share one fact table; the `_Org Level` helper stops them being added together.
 
-* = inactive relationship (ambiguous path)
-
-Hidden Reference Tables (no relationships — used via DAX LOOKUPVALUE):
-  _Specialty_Ref | _Diagnosis_Ref | _IMD_Deprivation_Bridge | _Ethnicity_Groups
-
-Other tables (no relationships):
-  hosp-epis-stat-admi-hosp-provider-2024-25-tab | _Measures
-
-Total: 12 tables (5 fact, 2 dimension/bridge, 4 hidden reference, 1 measures table)
-```
+| Table | Description |
+|-------|-------------|
+| `_Measures` | Container for every report measure, organised in display folders 01 to 09 (99 Helpers hidden). |
+| `fact_org_measure` | Planning file (hosp-epis-stat-admi-pla). One row per organisation x measure for England, the 7 NHS England commissioning regions, Wales (Q99) and 592 providers. Values stay at the grain NHS England published; '*' suppression is null with is_suppressed = TRUE. |
+| `fact_national_breakdown` | Other breakdowns file (hosp-epis-stat-admi-oth). England only: IMD decile, ethnicity, main specialty, treatment function and external cause, each by measure. |
+| `fact_procedure` | Procedures file (hosp-epis-stat-admi-proc). England only, by OPCS-4 main procedure code at 3 and 4 characters. Cannot be split by provider. |
+| `fact_diagnosis` | Diagnoses file (hosp-epis-stat-admi-diag). England only, by ICD-10 primary diagnosis at 3 and 4 characters. |
+| `fact_provider_table` | Presentation provider table (hosp-epis-stat-admi-hosp-provider-tab), reshaped from its wide multi-row-header layout to one row per organisation x measure. Used only to reconcile against the planning file on the Data Quality page. |
+| `dim_organisation` | One row per organisation in the planning file: England, regions, Wales and providers. Provider regions come from the NHS ODS trust list (data/reference/ods_trusts.csv); providers with no ODS match, mostly independent sector sites, are 'Independent sector / unmapped' rather than guessed. |
+| `dim_measure` | HES measure catalogue (data/reference/measure_catalogue.csv): readable names, groups and units for every standardised measure code across the five files. |
+| `dim_wait_band` | The eight HES time-waited bands. They count elective admissions during the year by how long the patient waited from decision to admit. They are completed waits, not the current waiting list. |
+| `dim_age_band` | HES age bands at the start of the episode with broader groupings. |
+| `dim_external_cause` | First external cause groups for finished admission episodes (planning file). |
+| `dim_imd_decile` | Index of Multiple Deprivation deciles of the patient's area of residence. Decile 1 is the most deprived 10%. Deciles hold roughly equal populations, so crude counts are a fair first comparison; figures are not age-standardised. |
+| `dim_ethnicity` | Ethnic category as recorded in HES, with broad groups. |
+| `dim_specialty` | Main specialty of the consultant (NHS Data Dictionary MAIN SPECIALTY CODE, data/reference/main_specialty.csv). Codes in HES without a description in the seed are left without one. |
+| `dim_procedure_group` | Planning-file procedure groups (MEASURE_TYPE 'FCE procedure'), which correspond to OPCS-4 chapters. This is the only procedure split available by provider. |
+| `dim_diagnosis_chapter` | ICD-10 chapters used for primary-diagnosis admissions in the planning file (data/reference/icd10_chapters.csv). |
+| `dim_opcs` | OPCS-4 main procedure codes found in the procedures file, with chapter. Code descriptions are not included because no verified source is held in the repo. |
+| `dim_icd10` | ICD-10 primary diagnosis codes found in the diagnoses file, mapped to chapter by code range. |
+| `dq_control_total` | Expected control totals, reconciliations and row counts from the project brief. The DQ measures compute the actual value for each check from the model so the Data Quality page shows PASS or FAIL. |
+| `security_user_region` | Row-level security mapping for the Region Manager role: which NHS England region each user may see. Example addresses only; replace with real users in the Service. |
+| `Regional Metric`, `Deprivation Metric` | Field parameters that let the reader switch the measure on the Regional and Deprivation pages |
+| `Scenario Reduction` | What-if parameter (0 to 50%) for the long-wait scenario |
 
 ### Relationship Summary
 
-| Name | From | To | Cardinality | Active |
-|------|------|----|-------------|--------|
-| `Calendar_to_NHSYearLookup` | `Calendar[NHS Year]` | `_NHS_Year_Lookup[NHS_Year]` | Many-to-One | Yes |
-| `pla_to_NHSYearLookup` | `pla[NHS Financial Year]` | `_NHS_Year_Lookup[NHS_Year]` | Many-to-One | Yes |
-| Auto-detected | `pla[UID]` | `proc[UID]` | One-to-One | Yes |
-| Auto-detected | `oth[UID]` | `proc[UID]` | One-to-One | Yes |
-| Auto-detected | `proc[UID]` | `diag[UID]` | One-to-One | Yes |
-| Auto-detected | `pla[UID]` | `diag[UID]` | One-to-One | No (inactive) |
-| Auto-detected | `oth[UID]` | `diag[UID]` | One-to-One | No (inactive) |
+| From (many) | To (one) |
+|-------------|----------|
+| `fact_org_measure[org_code]` | `dim_organisation[org_code]` |
+| `fact_org_measure[measure_code]` | `dim_measure[measure_code]` |
+| `fact_org_measure[measure_code]` | `dim_wait_band[measure_code]` |
+| `fact_org_measure[measure_code]` | `dim_age_band[measure_code]` |
+| `fact_org_measure[measure_code]` | `dim_procedure_group[measure_code]` |
+| `fact_org_measure[measure_code]` | `dim_diagnosis_chapter[measure_code]` |
+| `fact_org_measure[measure_code]` | `dim_external_cause[measure_code]` |
+| `fact_org_measure[measure_code]` | `dim_specialty[specialty_code]` |
+| `fact_national_breakdown[measure_code]` | `dim_measure[measure_code]` |
+| `fact_national_breakdown[measure_code]` | `dim_age_band[measure_code]` |
+| `fact_national_breakdown[breakdown_key]` | `dim_imd_decile[breakdown_key]` |
+| `fact_national_breakdown[breakdown_key]` | `dim_ethnicity[breakdown_key]` |
+| `fact_national_breakdown[breakdown_key]` | `dim_specialty[breakdown_key]` |
+| `fact_procedure[measure_code]` | `dim_measure[measure_code]` |
+| `fact_procedure[opcs_key]` | `dim_opcs[opcs_key]` |
+| `fact_diagnosis[measure_code]` | `dim_measure[measure_code]` |
+| `fact_diagnosis[icd10_key]` | `dim_icd10[icd10_key]` |
+| `fact_provider_table[org_code]` | `dim_organisation[org_code]` |
+| `fact_provider_table[measure_code]` | `dim_measure[measure_code]` |
 
 ---
 
 ## DAX Measures Reference
 
-All 54 measures live in the `_Measures` table, organised into 7 display folders.
+122 visible measures, generated from `powerbi/tools/build_model.py`. England values were read from the refreshed model in Power BI Desktop. Measures that are blank at England level need a single organisation in context, or apply only at provider level.
 
-### Folder 01 — Core Activity
+Design rules:
+- Mean waits for groups of organisations are weighted by wait band counts.
+- Medians are shown only for a single organisation.
+- Rates use `DIVIDE`.
+- National-only breakdowns (IMD, ethnicity, procedures, diagnoses) are labelled "(National)" or noted in the description.
 
-| Measure | Format | England Value (FY2024/25) | Description |
-|---------|--------|---------------------------|-------------|
-| `Total FCEs` | `#,##0` | 22,555,615 | Total Finished Consultant Episodes |
-| `Total FAEs` | `#,##0` | 18,468,856 | Total Finished Admission Episodes |
-| `Total Bed Days` | `#,##0` | 48,360,197 | Total inpatient bed days consumed |
-| `Day Case FCEs` | `#,##0` | 8,661,338 | Day case (no overnight stay) FCEs |
-| `Ordinary Admissions` | `#,##0` | 13,894,277 | Overnight inpatient admissions |
-| `Day Case Rate %` | `0.0%` | 38.4% | Day cases as % of all FCEs, including emergencies. Reflects case mix; not comparable with procedure-specific day surgery benchmarks. |
-| `Bed Days per FCE` | `0.00` | 2.14 | Average bed days per FCE — efficiency metric |
-| `Provider Count` | `#,##0` | 590 | Distinct NHS provider organisations |
+### Folder 01 Activity
 
-### Folder 02 — Emergency & Urgent Care
+| Measure | Format | England value | Description |
+|---|---|---|---|
+| `Total FCEs` | `#,##0` | 22,555,615 | Finished consultant episodes (FCE_SUM). An FCE is a continuous period of care under one consultant; one admission can contain several FCEs. |
+| `Total FAEs` | `#,##0` | 18,468,856 | Finished admission episodes (FAE_SUM): the first FCE of each admission, so roughly the number of admissions. |
+| `Total Bed Days` | `#,##0` | 48,360,197 | Bed days across all FCEs (FCE_BED_DAYS). |
+| `Ordinary FCEs` | `#,##0` | 13,894,277 | Ordinary (overnight or longer) FCEs (FCE_ORDINARY). |
+| `Bed Days per FCE` | `0.00` | 2.14 | Bed days divided by FCEs. Reflects case mix as much as efficiency. |
+| `FCEs per FAE` | `0.00` | 1.22 | Average consultant episodes per admission. |
+| `Provider Count` | `#,##0` | 573 | Providers in the current filter with a published (non-suppressed) FCE count. |
 
-| Measure | Format | England Value | Description |
-|---------|--------|---------------|-------------|
-| `Emergency Admissions` | `#,##0` | 6,614,976 | Total unplanned emergency FAEs |
-| `Emergency Rate %` | `0.0%` | 35.8% | Emergency as % of all FAEs |
-| `Waiting List Admissions` | `#,##0` | 7,322,118 | Admitted from elective waiting list |
-| `Planned Admissions` | `#,##0` | 2,638,492 | Pre-booked elective admissions |
-| `Elective % of Admissions` | `0.0%` | 54.2% | Planned + WL as % of all FAEs |
-| `SES Emergency Spells` | `#,##0` | 2,430,157 | NHS Outcomes Framework emergency spell proxy |
+### Folder 02 Admission Method
 
-### Folder 03 — Waiting Times
+| Measure | Format | England value | Description |
+|---|---|---|---|
+| `Emergency Admissions` | `#,##0` | 6,614,976 | Emergency finished admission episodes (FAE_EMERGENCY_SUM). |
+| `Waiting List Admissions` | `#,##0` | 7,322,118 | Elective admissions from the waiting list (FAE_WAITLIST_SUM). |
+| `Planned Admissions` | `#,##0` | 2,638,492 | Planned elective admissions, e.g. scheduled repeat procedures (FAE_PLANNED_SUM). A separate admission type, not spare capacity. |
+| `Other Admissions` | `#,##0` | 1,893,270 | Other admission methods, e.g. maternity and transfers (FAE_OTHER_SUM). |
+| `Elective Admissions` | `#,##0` | 9,960,610 | Waiting list plus planned admissions. |
+| `Emergency Rate %` | `0.0%` | 35.8% | Emergency admissions as a share of all FAEs. England 35.8%. |
+| `Elective % of Admissions` | `0.0%` | 53.9% | Waiting list plus planned admissions as a share of all FAEs. |
+| `Waiting List to Planned Admission Ratio` | `0.00` | 2.78 | Waiting list admissions divided by planned admissions (England 7,322,118 / 2,638,492 = 2.78). Describes the mix of elective admissions; planned admissions are a separate admission type, not spare capacity. |
+| `Emergency Admissions per 100 FCEs` | `0.0` | 29.33 | Emergency FAEs per 100 FCEs. No national threshold exists; use for comparison only. |
+| `Zero Bed Day Emergency Spells` | `#,##0` | 2,430,157 | Emergency spells with zero bed days that are not day cases (SES_EMERGENCY_NDC_ZEPIDUR), e.g. same-day emergency care discharges. |
+| `Admission Method Share %` | `0.0%` | 100.0% | Share of FAEs by admission method; use with dim_measure[measure_name] filtered to the Admission method group. |
+| `Admissions by Method` | `#,##0` | 18,468,856 | FAEs by admission method; put dim_measure[measure_name] on the axis. |
 
-| Measure | Format | England Value | Description |
-|---------|--------|---------------|-------------|
-| `Avg Elective Wait Days` | `0.0` | 83.6 | Mean elective waiting time in days |
-| `Median Elective Wait Days` | `0` | 34 | Median elective wait — less sensitive to outliers |
-| `Avg LOS Days` | `0.0` | 4.69 | Mean inpatient spell length |
-| `Median LOS Days` | `0` | 1 | Median spell length |
-| `Waited Under 1 Month` | `#,##0` | 2,857,425 | Elective admissions after a wait of under 1 month from decision to admit |
-| `Waited 1 to 3 Months` | `#,##0` | 1,730,742 | Elective admissions after a 1–3 month wait from decision to admit |
-| `Waited 3 to 6 Months` | `#,##0` | 728,786 | Elective admissions after a 3–6 month wait from decision to admit |
-| `Waited 6 to 12 Months` | `#,##0` | 528,533 | Elective admissions after a 6–12 month wait from decision to admit |
-| `Waited 12 to 18 Months` | `#,##0` | 178,489 | Elective admissions after a 12–18 month wait from decision to admit |
-| `Waited 18 Months Plus` | `#,##0` | 72,587 | Elective admissions after a wait of more than 18 months from decision to admit |
-| `Long Waits 6 Months Plus` | `#,##0` | 779,609 | Elective admissions after a wait of 6 months or more from decision to admit |
-| `18 Month Plus % of Long Waits` | `0.0%` | 9.3% | 18m+ as % of all 6m+ long waits |
+### Folder 03 Elective Waits
 
-### Folder 04 — Demographics
+| Measure | Format | England value | Description |
+|---|---|---|---|
+| `Mean Elective Wait (Days)` | `0.0` | 83.58 | Mean days from decision to admit to admission for elective admissions during the year (ELECDUR_CALC_Mean). Not referral to treatment and not the RTT clock. For one organisation it is the published value (England 83.6). For a group of providers it is an estimate weighted by each provider's wait band counts. |
+| `Median Elective Wait (Days)` | `0` | 34 | Published median days from decision to admit to admission (ELECDUR_CALC_Median). England 34. Medians cannot be combined, so this is blank for groups of organisations. |
+| `Mean Length of Stay (Days)` | `0.0` | 4.69 | Mean spell length of stay in days (SPELDUR_CALC_Mean). Published value for one organisation (England 4.7); FAE-weighted estimate for groups. |
+| `Elective Admissions with Recorded Wait` | `#,##0` | 6,096,562 | Elective admissions in the year counted by wait band (sum of the eight bands, England about 6.1 million). Completed waits of patients admitted, not the waiting list. Use with dim_wait_band on an axis. |
+| `Waited Under 1 Month` | `#,##0` | 2,857,425 | Elective admissions after a wait of under 1 month from decision to admit (UNDER_1MONTH_Sum). |
+| `Waited 1 to 3 Months` | `#,##0` | 1,730,742 | Elective admissions after a 1 to 3 month wait (MONTHS1_2 + MONTHS2_3). |
+| `Waited 3 to 6 Months` | `#,##0` | 728,786 | Elective admissions after a 3 to 6 month wait (MONTHS3_6_Sum). |
+| `Waited 6 to 12 Months` | `#,##0` | 528,533 | Elective admissions after a 6 to 12 month wait (MONTHS6_9 + MONTHS9_12). |
+| `Waited 12 to 18 Months` | `#,##0` | 178,489 | Elective admissions after a 12 to 18 month wait (MONTHS12_18_Sum). |
+| `Waited 18 Months Plus` | `#,##0` | 72,587 | Elective admissions in the year after a wait of more than 18 months from decision to admit (MONTHS18_ABOVE_Sum). England 72,587. Completed waits, not the current waiting list. |
+| `Long Waits 6 Months Plus` | `#,##0` | 779,609 | Elective admissions after a wait of 6 months or more. |
+| `Waited 18 Months Plus %` | `0.0%` | 1.2% | Share of elective admissions (with a recorded wait) that waited more than 18 months. |
+| `Waited 18 Months Plus % of Long Waits` | `0.0%` | 9.3% | 18 months plus as a share of all waits of 6 months or more. |
+| `Wait Band Share %` | `0.0%` | 100.0% | Share of elective admissions in each wait band within the current organisation. |
+| `Scenario Reduction %` | `0%` | 0.0% | Selected value of the What-if slider (0 to 50%). |
+| `Waited 18 Months Plus (Scenario)` | `#,##0` | 72,587 | Illustrative only: 18 months plus completed waits if they were reduced by the selected percentage. Not a forecast of the waiting list. |
 
-| Measure | Format | England Value | Description |
-|---------|--------|---------------|-------------|
-| `Male FCEs` | `#,##0` | 10,125,067 | FCEs for male patients |
-| `Female FCEs` | `#,##0` | 12,282,856 | FCEs for female patients |
-| `Female % of FCEs` | `0.0%` | 54.8% | Female share of total admissions |
-| `Elderly FCEs 75 Plus` | `#,##0` | 6,211,987 | FCEs for patients aged 75+ |
-| `Elderly % of FCEs` | `0.0%` | 27.5% | Elderly share of total FCEs |
-| `Working Age FCEs` | `#,##0` | 10,325,007 | FCEs for patients aged 16–64 |
-| `Children FCEs Under 16` | `#,##0` | 2,051,973 | FCEs for patients under 16 |
-| `Maternity Admissions` | `#,##0` | 1,317,464 | Pregnancy & childbirth FAEs (O00–O99) |
+### Folder 04 Day Case
 
-### Folder 05 — Deprivation & Equity
+| Measure | Format | England value | Description |
+|---|---|---|---|
+| `Day Case FCEs` | `#,##0` | 8,661,338 | Day case FCEs (FCE_DAY). England 8,661,338. |
+| `Day Case Rate %` | `0.0%` | 38.4% | Day case FCEs as a share of all FCEs (England 38.4%). Includes emergencies, so it reflects case mix and must not be compared with procedure-level day surgery targets such as 80%. |
+| `Procedure FCEs (National)` | `#,##0` | 45,111,213 | England FCEs by OPCS-4 main procedure (proc file). Not available by provider. |
+| `Procedure Day Case FCEs (National)` | `#,##0` | 17,322,662 | England day case FCEs by OPCS-4 main procedure. |
+| `Day Case Rate % by Procedure (National)` | `0.0%` | 38.4% | Procedure-level day case rate, England only (FCE_DAY_CASES_Sum / FCE_Sum), e.g. C75 99.4%, H22 97.3%, H25 88.1%. Use with dim_opcs on the axis. |
 
-| Measure | Format | England Value | Description |
-|---------|--------|---------------|-------------|
-| `Most Deprived FCEs` | `#,##0` | 2,457,589 | FCEs — most deprived 10% (IMD Decile 1) |
-| `Least Deprived FCEs` | `#,##0` | 1,922,609 | FCEs — least deprived 10% (IMD Decile 10) |
-| `Deprivation Emergency Gap` | `#,##0` | 311,183 | Absolute emergency admission gap (most vs least deprived) |
-| `Deprivation Emergency Ratio` | `0.00` | 1.60 | Emergency admissions, most ÷ least deprived decile. Figures are crude counts and are not age-standardised. |
-| `Deprivation Bed Day Gap` | `#,##0` | 1,921,388 | Bed day gap (most vs least deprived) |
-| `Most Deprived Emergency Rate %` | `0.0%` | 33.9% | Emergency rate in most deprived 10% |
-| `Ethnicity Missing Rate %` | `0.0%` | 13.0% | FCEs with unknown ethnicity — CORE20PLUS5 data quality risk |
+### Folder 05 Demographics
 
-### Folder 06 — Clinical Diagnosis
+| Measure | Format | England value | Description |
+|---|---|---|---|
+| `Male FCEs` | `#,##0` | 10,125,067 | FCEs for male patients. |
+| `Female FCEs` | `#,##0` | 12,282,856 | FCEs for female patients. |
+| `Gender Unknown FCEs` | `#,##0` | 147,692 | FCEs with gender not known or not specified. |
+| `Female % of FCEs` | `0.0%` | 54.5% | Female share of FCEs. Includes maternity, so not a like-for-like comparison of need. |
+| `FCEs by Gender` | `#,##0` | 22,555,615 | FCEs by gender; put dim_measure[measure_name] on the axis. |
+| `FCEs by Age Band` | `#,##0` | 22,267,153 | FCEs by age band at start of episode; use with dim_age_band on the axis. |
+| `FCEs Aged 75 Plus` | `#,##0` | 6,211,987 | FCEs for patients aged 75 or over. |
+| `FCEs Aged 75 Plus %` | `0.0%` | 27.5% | Share of FCEs for patients aged 75 or over (England 27.5%). |
+| `FCEs Under 16` | `#,##0` | 2,051,973 | FCEs for patients aged under 16. |
+| `FCEs Aged 16 to 64` | `#,##0` | 10,325,007 | FCEs for patients aged 16 to 64. |
+| `Ethnicity FCEs (National)` | `#,##0` | 22,555,615 | England FCEs by recorded ethnic category (oth file). |
+| `Ethnicity Share of FCEs %` | `0.0%` | 100.0% | Share of England FCEs by ethnic group. |
+| `Ethnicity Not Stated Rate %` | `0.0%` | 13.0% | FCEs with ethnicity Not stated or Not known (England 13.0%). A data quality risk for equity analysis such as Core20PLUS5. |
 
-| Measure | Format | England Value | ICD-10 |
-|---------|--------|---------------|--------|
-| `Cancer Admissions C00 D48` | `#,##0` | 2,517,314 | Neoplasms |
-| `Digestive Admissions K00 K93` | `#,##0` | 2,513,714 | Digestive system |
-| `Respiratory Admissions J00 J99` | `#,##0` | 1,105,324 | Respiratory system |
-| `Circulatory Admissions I00 I99` | `#,##0` | 1,014,464 | Cardiovascular |
-| `Mental Health Admissions F00 F99` | `#,##0` | 135,157 | Mental & behavioural |
-| `Musculoskeletal Admissions M00 M99` | `#,##0` | 1,306,159 | Musculoskeletal |
-| `No Procedure FCEs` | `#,##0` | 9,017,535 | Medical admissions with no surgical procedure |
+### Folder 06 Deprivation and Equity
 
-### Folder 07 — Advanced KPIs
+| Measure | Format | England value | Description |
+|---|---|---|---|
+| `IMD FCEs` | `#,##0` | 21,905,587 | England FCEs by IMD decile of residence (oth file). |
+| `IMD Emergency Admissions` | `#,##0` | 6,477,756 | England emergency FAEs by IMD decile. |
+| `IMD Bed Days` | `#,##0` | 46,123,325 | England bed days by IMD decile. |
+| `IMD FAEs` | `#,##0` | 17,931,058 | England FAEs by IMD decile. |
+| `IMD Emergency Rate %` | `0.0%` | 36.1% | Emergency FAEs as a share of FAEs within each IMD decile. |
+| `Most Deprived Emergency Admissions` | `#,##0` | 832,523 | Emergency FAEs, most deprived 10% (832,523). |
+| `Least Deprived Emergency Admissions` | `#,##0` | 521,340 | Emergency FAEs, least deprived 10% (521,340). |
+| `Deprivation Emergency Ratio` | `0.00` | 1.60 | Emergency admissions, most deprived decile divided by least deprived (832,523 / 521,340 = 1.60). Crude counts, not age-standardised. Deciles have roughly equal populations, so this is a fair crude comparison; it does not show cause. |
+| `Deprivation Emergency Gap` | `#,##0` | 311,183 | Absolute difference in emergency FAEs between the most and least deprived deciles. |
+| `Most Deprived FCEs` | `#,##0` | 2,457,589 | FCEs, most deprived 10%. |
+| `Least Deprived FCEs` | `#,##0` | 1,922,609 | FCEs, least deprived 10%. |
+| `Most Deprived Bed Days` | `#,##0` | 5,501,922 | Bed days, most deprived 10%. |
+| `Least Deprived Bed Days` | `#,##0` | 3,580,534 | Bed days, least deprived 10%. |
+| `Deprivation FCE Uplift %` | `0.0%` | 27.8% | How many more FCEs the most deprived decile has than the least deprived (crude). |
+| `Deprivation Bed Day Uplift %` | `0.0%` | 53.7% | How many more bed days the most deprived decile uses than the least deprived (crude). |
 
-| Measure | Format | England Value | Description |
-|---------|--------|---------------|-------------|
-| `FCEs per Bed Day` | `0.00` | 0.47 | Inverse of bed days per FCE — throughput efficiency |
-| `Emergency Admission Index` | `0.0` | 29.3 | Emergency admissions per 100 FCEs. Values >40 = high pressure |
-| `Waiting List to Planned Admission Ratio` | `0.00` | 2.78 | Waiting list admissions ÷ planned admissions. Describes the mix of elective admissions, not capacity |
-| `Long Wait Severity Score` | `0.00` | 0.151 | Weighted composite: (18m+×3)+(12–18m×2)+(6–12m×1) ÷ total WL |
-| `SES Elective Spells` | `#,##0` | 220,081 | NHS Outcomes Framework elective spell proxy |
-| `Deprivation FCE Uplift %` | `0.0%` | 27.8% | % more FCEs in most deprived vs least deprived decile |
+### Folder 07 Clinical
+
+| Measure | Format | England value | Description |
+|---|---|---|---|
+| `Admissions by Diagnosis Chapter` | `#,##0` | 18,468,856 | FAEs by ICD-10 chapter of primary diagnosis (planning file). Use with dim_diagnosis_chapter on the axis. |
+| `Cancer Admissions (C00-D48)` | `#,##0` | 2,517,314 | FAEs with a primary diagnosis in ICD-10 C00-D48: Neoplasms. |
+| `Digestive Admissions (K00-K93)` | `#,##0` | 2,513,714 | FAEs with a primary diagnosis in ICD-10 K00-K93: Diseases of the digestive system. |
+| `Respiratory Admissions (J00-J99)` | `#,##0` | 1,105,324 | FAEs with a primary diagnosis in ICD-10 J00-J99: Diseases of the respiratory system. |
+| `Circulatory Admissions (I00-I99)` | `#,##0` | 1,014,464 | FAEs with a primary diagnosis in ICD-10 I00-I99: Diseases of the circulatory system. |
+| `Musculoskeletal Admissions (M00-M99)` | `#,##0` | 1,306,159 | FAEs with a primary diagnosis in ICD-10 M00-M99: Musculoskeletal and connective tissue. |
+| `Maternity Admissions (O00-O99)` | `#,##0` | 1,317,464 | FAEs with a primary diagnosis in ICD-10 O00-O99: Pregnancy, childbirth and the puerperium. |
+| `Mental Health Admissions (F00-F99)` | `#,##0` | 135,157 | FAEs with a primary diagnosis of mental and behavioural disorders. HES Admitted Patient Care excludes most mental health inpatient activity, which is reported in the Mental Health Services Data Set, so this understates mental health demand. |
+| `FCEs by Procedure Group` | `#,##0` | 22,553,123 | FCEs by OPCS-4 chapter of main procedure (planning file, available by provider). |
+| `No Procedure FCEs` | `#,##0` | 9,017,535 | FCEs with no procedure recorded, largely medical admissions. |
+| `No Procedure % of FCEs` | `0.0%` | 40.0% | Share of FCEs with no procedure recorded. |
+| `Specialty FCEs (National)` | `#,##0` | 22,555,615 | England FCEs by main specialty of consultant (oth file). |
+| `Specialty FCEs by Age Band (National)` | `#,##0` | 22,267,153 | England FCEs by main specialty and age band, for the specialty x age heatmap. |
+| `Specialty Mean Length of Stay (National)` | `0.0` | n/a (needs a single check, specialty or provider in context) | Published mean length of stay for one main specialty, England. |
+| `Specialty Emergency Rate % (National)` | `0.0%` | 35.8% | Emergency FAEs as a share of FAEs for a main specialty, England. |
+| `Diagnosis FCEs (National)` | `#,##0` | 45,111,181 | England FCEs by ICD-10 primary diagnosis code (diag file). Filter dim_icd10[code_level] to avoid adding 3- and 4-character rows together. |
+| `Admissions by External Cause` | `#,##0` | 18,468,856 | FAEs by first external cause group. |
+
+### Folder 08 Provider Benchmarking
+
+| Measure | Format | England value | Description |
+|---|---|---|---|
+| `Share of England 18m+ Waits` | `0.0%` | 100.0% | Share of England's 18 months plus completed waits. RH8 Royal Devon: 27,640 of 72,587 (38%), which needs a data quality check before it is read as performance. |
+| `Share of Region 18m+ Waits` | `0.0%` | n/a (needs a single check, specialty or provider in context) | A provider's share of its region's published 18 months plus waits (RH8: 88% of the South West's 31,415). |
+| `Region Mean Wait excl. Selected Provider` | `0.0` | n/a (needs a single check, specialty or provider in context) | Estimated mean elective wait for the selected provider's region with that provider removed, weighted by wait band counts. South West excluding RH8 is about 80 days against 125.8 including it. An estimate, because published means and band counts are rounded. |
+| `Provider Mean Wait Upper Fence (Days)` | `0.0` | 179.72 | Upper IQR fence (Q3 + 1.5 x IQR) of provider mean elective waits, across providers with at least 100 recorded elective waits. |
+| `Provider Mean Wait Outlier Flag` | `0` | n/a (needs a single check, specialty or provider in context) | 1 when a provider's mean elective wait is above the upper IQR fence and it has at least 100 recorded waits; 0 otherwise. Flags a provider for a data quality and operational check, not a judgement. |
+| `Provider Outlier Count` | `#,##0` | 18 | Number of providers flagged as mean wait outliers in the current filter. |
+| `Provider Highlight Colour` | `None` | #005EB8 | Conditional formatting colour: red for mean wait outliers, warm yellow for CHEC Preston, aqua for other CHEC sites, NHS blue otherwise. |
+| `Provider Rank by 18m+ Waits` | `#,##0` | n/a (needs a single check, specialty or provider in context) | Rank of a provider among all providers by 18 months plus completed waits (1 = most). |
+| `Eye Procedure FCEs` | `#,##0` | 1,021,347 | FCEs with a main procedure in OPCS-4 chapter C (Eye), from the planning file so available by provider. |
+| `Eye Procedure Share of FCEs %` | `0.0%` | 4.5% | Eye procedure FCEs as a share of all FCEs: how specialised a provider is in eye surgery. |
+| `Share of England Eye Procedure FCEs %` | `0.0%` | 100.0% | Share of England's eye procedure FCEs. |
+| `Eye Procedure FCEs per Site` | `#,##0` | 1,782.46 | Average eye procedure FCEs per provider site in the group. |
+| `Sites` | `#,##0` | 592 | Provider sites in the current filter. |
+
+### Folder 09 Data Quality
+
+| Measure | Format | England value | Description |
+|---|---|---|---|
+| `Planning Rows` | `#,##0` | 66,323 | Rows loaded from the planning file in the current filter. |
+| `Suppressed Values` | `#,##0` | 5,231 | Planning-file values suppressed by NHS England ('*'). 5,231 of 66,323 rows. |
+| `Suppression Rate %` | `0.0%` | 7.9% | Share of planning-file values suppressed (7.9% overall). |
+| `Breakdown Suppression Rate %` | `0.0%` | n/a (needs a single check, specialty or provider in context) | Share of oth-file values suppressed. |
+| `Procedure Suppression Rate %` | `0.0%` | 0.0% | Share of proc-file values suppressed. |
+| `Diagnosis Suppression Rate %` | `0.0%` | 0.1% | Share of diag-file values suppressed. |
+| `Unmapped Provider Count` | `#,##0` | 421 | Providers with no NHS ODS region match (mostly independent sector sites, plus a few NHS bodies not in the ODS trust list). |
+| `Unmapped NHS Provider Count` | `#,##0` | 3 | 3-character NHS provider codes with no ODS region match. |
+| `Provider Table Value` | `#,##0` | 514,010,835.70 | Value from the presentation provider table, for reconciliation with the planning file. |
+| `Provider Table Difference` | `#,##0.0` | -286,053,991.78 | Provider table minus planning file for the same organisation and measure. Mean and median waits differ by rounding. |
+| `Gender Recorded %` | `0.0%` | 99.4% | Share of FCEs with a known gender. |
+| `Age Recorded %` | `0.0%` | 98.7% | Age band FCEs as a share of all FCEs. |
+| `IMD Recorded %` | `0.0%` | 97.1% | FCEs with an IMD decile (an English residence) as a share of England FCEs. |
+| `Ethnicity Recorded %` | `0.0%` | 87.0% | FCEs with a stated ethnic category. |
+| `Procedure Recorded %` | `0.0%` | 60.0% | Share of FCEs with a procedure. Low values are expected for medical admissions, so this is case mix as much as completeness. |
+| `DQ Actual` | `#,0.##` | n/a (needs a single check, specialty or provider in context) | Actual value of the selected data quality check, computed from the model. Organisation filters are removed so checks always run against the full data (under RLS, organisation checks show what the user can see). |
+| `DQ Expected` | `#,0.##` | n/a (needs a single check, specialty or provider in context) | Expected value of the selected check. |
+| `DQ Difference` | `#,##0.00` | n/a (needs a single check, specialty or provider in context) | Actual minus expected. |
+| `DQ Difference %` | `0.00%` | n/a (needs a single check, specialty or provider in context) | Relative difference. |
+| `DQ Status` | `None` | n/a (needs a single check, specialty or provider in context) | PASS when the actual value is within tolerance of the expected value (exact for control totals, 0.5% for sums of rounded provider values). |
+| `DQ Status Colour` | `None` | n/a (needs a single check, specialty or provider in context) | Conditional formatting colour for DQ Status (NHS green / emergency red). |
+| `DQ Checks Passed` | `#,##0` | 26 | Number of data quality checks passing. |
+| `DQ Checks Total` | `#,##0` | 26 | Number of data quality checks. |
+| `DQ Checks Summary` | `None` | 26 of 26 checks pass | Text summary for the Data Quality page and Home footer. |
 
 ---
 
 ## Key Insights & Findings
 
-The following insights are drawn directly from DAX measures verified against the live Power BI model via the Analysis Services XMLA endpoint. All figures relate to England, financial year 2024/25.
+The following insights are drawn from measures in the Power BI model and checked against its 26 control totals. All figures relate to England, financial year 2024/25.
 
 ---
 
@@ -677,25 +708,18 @@ Only **135,157 FAEs (0.7% of all admissions)** are recorded under ICD-10 F00–F
 
 ## Report Design Guide
 
-This model supports six Power BI report pages. See the full HTML analytics platform for interactive chart previews.
+The 12 report pages are listed under [Power BI Report (PBIP)](#power-bi-report-pbip). Design choices:
+- NHS Identity colours. Red is reserved for outliers and failures. Warm yellow and aqua are not used for small text (WCAG contrast).
+- Every page has a Home button, a header that states the definition in use, and a source footer.
+- Every visual has alt text, and every slicer has a label.
 
-| Report | Audience | Key Visuals | Primary Measures |
-|--------|----------|-------------|------------------|
-| **01 Executive Summary** | Trust Board, CEO | 5 KPI cards, bullet chart vs targets | Total FCEs, Emergency Rate %, Waited 18 Months Plus |
-| **02 Regional Benchmarking** | Commissioning | Filled England map, sorted bar chart | Avg Elective Wait Days, Long Waits 6 Months Plus |
-| **03 Deprivation & Equity** | Public Health | 10-decile gradient bar, ethnicity donut | Deprivation Emergency Ratio, Ethnicity Missing Rate % |
-| **04 Elective Long Waits** | Operations, RTT | 100% stacked bar by wait band, What-If | Waited 18 Months Plus, Long Wait Severity Score |
-| **05 Clinical Demand** | Medical Director | Specialty × age heatmap, ICD-10 bar | Cancer/Respiratory/Circulatory/Mental Health measures |
-| **06 Provider Benchmarking** | Finance, Performance | Bubble scatter: LOS vs Emergency Rate | Emergency Admission Index, Bed Days per FCE |
+### How the Model Prevents Common Errors
 
-### Key Filtering Rules
-
-- **Always filter `ORG_LEVEL`** in pla table visuals — mixing England, Region and Provider rows produces double-counting
-- **Exclude Wales (`ORG_CODE = "Q99"`)** from regional visuals — it is a REGION-level row for Welsh providers, not an English commissioning region
-- **Use `Is Provider Level = TRUE`** on all Provider Benchmarking page visuals
-- **Use `Is Deprivation Row = TRUE`** when displaying IMD analysis to avoid mixing ethnicity/specialty rows
-- **Use `Is Ethnicity Row = TRUE`** when displaying ethnicity analysis
-- **Default Calendar slicer to `Is_Current_Year = TRUE`** in _NHS_Year_Lookup for correct FY2024/25 display
+- **Organisation levels:** `_Org Level` / `_Org Value` read England, region or provider rows depending on the filter, so they are never summed together.
+- **Wales (`Q99`)** is a REGION-level row but not an English commissioning region. It is flagged `is_wales` and filtered out of regional visuals.
+- **Provider pages** are filtered to `org_level = "PROVIDER"`.
+- **National breakdowns** (IMD, ethnicity, specialty) come from `fact_national_breakdown`, keyed by `category|code`, so the categories cannot mix.
+- **Single financial year:** there is no date table or time intelligence. `REPORTING_PERIOD` is 2425 throughout.
 
 ---
 
@@ -704,11 +728,12 @@ This model supports six Power BI report pages. See the full HTML analytics platf
 | Issue | Affected Tables | Scale | Resolution |
 |-------|----------------|-------|------------|
 | NHS statistical suppression (`*`) | proc, pla, diag | 143 / 5,231 / 587 rows | Replaced with BLANK in Power Query — excluded from aggregation |
-| Provider table wide format | provider-tab | All 50 columns unnamed | Requires Power Query unpivot before use in visuals |
-| Ethnicity missing data | oth (ETHNICITY) | 13.0% of FCEs | Flagged via `Ethnicity Missing Rate %` measure |
+| Provider table wide format | provider-tab | All 50 columns unnamed | Named and unpivoted in Power Query; reconciled to the planning file |
+| Ethnicity missing data | oth (ETHNICITY) | 13.0% of FCEs | Flagged via `Ethnicity Not Stated Rate %` measure |
 | Mental health under-count | diag, pla | Structural | MHSDS supplementary data required |
-| Single-year model | All tables | REPORTING_PERIOD = 2425 only | Calendar supports FY2019–FY2026 for future multi-year expansion |
-| UID relationship ambiguity | pla ↔ diag, oth ↔ diag | 2 inactive relationships | DAX measures filter tables directly — relationships not required for measure logic |
+| Single-year model | All tables | REPORTING_PERIOD = 2425 only | No date table; a second year would add a period dimension |
+| No wait data for CHEC sites | pla (PROVIDER) | All 27 CHEC sites | Every wait band is 0 and no mean/median is published, so CHEC waits show blank rather than zero days |
+| Providers with no ODS region | pla (PROVIDER) | 421 independent sector + 3 NHS codes (13Q, NY6, TAD) | Labelled 'Independent sector / unmapped' rather than guessed |
 | Wales row in regional data | pla (REGION level) | 1 region (ORG_CODE Q99) | Excluded from regional comparisons — Welsh providers, not an English commissioning region |
 
 Null rates are under 1% in most tables; the planning table is the exception, with 7.9% of values suppressed (*) by NHS England for small numbers.
@@ -718,25 +743,22 @@ Null rates are under 1% in most tables; the planning table is the exception, wit
 ## How to Use This Model
 
 ### Prerequisites
-- Power BI Desktop (March 2026 or later)
-- Source CSV files from NHS England HES publication
-- File paths must match those in the Power Query M expressions
+- Power BI Desktop (recent version with PBIP and TMDL support)
+- Internet access to `raw.githubusercontent.com` (the data is read from this repository)
 
 ### Setup Steps
 
-1. **Download source data** from the NHS England HES publication URL above
-2. **Open the Power BI Desktop file** — Power Query will attempt to load from the configured CSV paths
-3. **Update file paths** in Power Query if your files are stored in a different directory:
-   - Go to Transform Data → Data source settings → Change Source
-4. **Refresh the model** — all 5 fact tables will load
-5. **Mark Calendar as Date Table** — right-click Calendar table → Mark as Date Table → select `Date` column (if not already set)
-6. **Verify relationships** in Model view — 7 relationships should be present including `Calendar_to_NHSYearLookup` and `pla_to_NHSYearLookup`
-7. **Configure Row-Level Security** before publishing to Power BI Service if provider-level data access needs to be restricted by organisation
+1. Clone the repository and open `powerbi/NHS_HES_Inpatient.pbip` in Power BI Desktop.
+2. Select **Refresh**. When asked, choose **Anonymous** for `https://raw.githubusercontent.com/` and privacy level **Public**.
+3. Open the **Data Quality** page and confirm "26 of 26 checks pass".
+4. To test row-level security, go to Modeling > View as > `Region Manager`, and enter one of the example users in `security_user_region`.
+
+To change the model or report as code, edit `powerbi/tools/build_model.py` or `build_report.py` and run them with Python 3. Then reopen the project, or use **Apply external changes** in Desktop.
 
 ### Publishing to Power BI Service
-- Configure RLS roles per organisational access requirements before publishing
-- Provider-level data is commercially sensitive — apply appropriate access controls
-- Schedule data refresh via Power BI Service gateway if connected to live NHS Digital feeds
+- In Desktop, select Home > Publish and choose the workspace.
+- In the Service, open the semantic model settings. Set the data source credentials to Anonymous with privacy level Public, then turn on scheduled refresh. No gateway is needed.
+- Under Security on the semantic model, map real users or groups to the `Region Manager` role, and replace the example rows in `security_user_region`.
 
 ---
 
@@ -776,4 +798,4 @@ This Power BI model, DAX measures, data dictionary and analysis are produced for
 
 ---
 
-*Last updated: March 2026 | Model verified against Power BI Desktop Analysis Services XMLA endpoint | All figures relate to England, Financial Year 2024/25*
+*Last updated: December 2026 | Figures checked against the refreshed Power BI model (26 of 26 control totals pass) | All figures relate to England, Financial Year 2024/25*

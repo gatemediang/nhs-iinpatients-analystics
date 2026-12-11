@@ -1,0 +1,122 @@
+/// HES age bands at the start of the episode with broader groupings.
+table dim_age_band
+	lineageTag: 81ee80a0-d9bf-56fa-8c56-5b03d5354cce
+
+	/// HES measure code for the age band.
+	column measure_code
+		dataType: string
+		isHidden
+		lineageTag: 206aa4e8-a589-5d2b-8ec3-e829e4dae454
+		summarizeBy: none
+		sourceColumn: measure_code
+
+		annotation SummarizationSetBy = User
+
+	/// Published age band.
+	column age_band
+		dataType: string
+		lineageTag: cbcb1611-0852-5a0a-bf5f-4a231eb34cc2
+		summarizeBy: none
+		sourceColumn: age_band
+		sortByColumn: age_band_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Sort order for age_band.
+	column age_band_sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: f15bd0dc-b495-53f7-ad42-ecfd0c55b2c8
+		summarizeBy: none
+		sourceColumn: age_band_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Lower bound of the band in years.
+	column age_lower
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 361f85ad-56c7-5176-9c1a-c87c64013790
+		summarizeBy: none
+		sourceColumn: age_lower
+
+		annotation SummarizationSetBy = User
+
+	/// 0-17, 18-64, 65-74, 75+.
+	column age_group_broad
+		dataType: string
+		lineageTag: c8e41639-a5d3-5e24-be39-ec2a5db7acb6
+		summarizeBy: none
+		sourceColumn: age_group_broad
+		sortByColumn: age_group_broad_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Sort order.
+	column age_group_broad_sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: b542df68-69e5-5ac7-a42c-8f428276cfa5
+		summarizeBy: none
+		sourceColumn: age_group_broad_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Under 16, 16-64, 65-74, 75+.
+	column life_stage
+		dataType: string
+		lineageTag: 20fa4d34-6189-57be-949c-0583537f22c5
+		summarizeBy: none
+		sourceColumn: life_stage
+		sortByColumn: life_stage_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Sort order.
+	column life_stage_sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 3cec00b0-9326-56da-8c1c-1a993182bd8f
+		summarizeBy: none
+		sourceColumn: life_stage_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Eleven-band grouping used on the website.
+	column age_band_summary
+		dataType: string
+		lineageTag: 0ed9e5b0-f57f-5016-9a1e-dbf37900653d
+		summarizeBy: none
+		sourceColumn: age_band_summary
+		sortByColumn: age_band_summary_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Sort order.
+	column age_band_summary_sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: ba040679-fb36-50f3-b996-404b6c2dcec5
+		summarizeBy: none
+		sourceColumn: age_band_summary_sort
+
+		annotation SummarizationSetBy = User
+
+	partition dim_age_band = m
+		mode: import
+		source =
+				let
+				    Source = fnGetCsv("reference/age_bands.csv", null),
+				    Typed = Table.TransformColumnTypes(Source, {{"measure_code", type text}, {"age_band", type text}, {"age_band_sort", Int64.Type},
+				        {"age_lower", Int64.Type}, {"age_group_broad", type text}, {"age_group_broad_sort", Int64.Type}, {"life_stage", type text},
+				        {"life_stage_sort", Int64.Type}, {"age_band_summary", type text}, {"age_band_summary_sort", Int64.Type}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

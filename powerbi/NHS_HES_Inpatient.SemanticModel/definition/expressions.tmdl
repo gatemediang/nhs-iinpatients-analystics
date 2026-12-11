@@ -1,0 +1,58 @@
+/// Path on raw.githubusercontent.com to the repo's data folder (owner/repo/branch/data/). Change the branch here to point the model at another version of the data. The host is fixed in fnGetCsv so the Power BI Service sees a static data source and refreshes without a gateway.
+expression GitHubDataPath = "gatemediang/nhs-iinpatients-analystics/main/data/" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 2973e588-de37-5f25-a7d7-660e66819491
+
+	annotation PBI_ResultType = Text
+
+/// Reads one CSV from the GitHub data folder and promotes headers. All columns arrive as text; each query types its own columns explicitly (no type inference).
+expression fnGetCsv =
+		(fileName as text, optional encoding as nullable number) as table =>
+		let
+		    Source = Web.Contents("https://raw.githubusercontent.com", [RelativePath = GitHubDataPath & fileName]),
+		    Csv = Csv.Document(Source, [Delimiter = ",", Encoding = if encoding = null then 65001 else encoding, QuoteStyle = QuoteStyle.Csv]),
+		    Promoted = Table.PromoteHeaders(Csv, [PromoteAllScalars = true])
+		in
+		    Promoted
+	lineageTag: 5f00e058-b492-50bf-b687-a13a59480709
+
+	annotation PBI_ResultType = Function
+
+/// Standardises HES measure codes across files: upper case (FCE_Sum vs FCE_SUM), drops the extra _Sum the procedure file adds to day case, bed day and zero-bed-day codes, and aligns the 90+ age code. Mirrors data/reference/measure_catalogue.csv.
+expression fnConformMeasure =
+		(code as text) as text =>
+		let
+		    Upper = Text.Upper(Text.Trim(code)),
+		    NoSum = if List.Contains({"FCE_DAY_CASES_SUM", "FCE_BED_DAYS_SUM"}, Upper)
+		            or (Text.StartsWith(Upper, "SES_") and Text.EndsWith(Upper, "_SUM"))
+		        then Text.Start(Upper, Text.Length(Upper) - 4) else Upper,
+		    Age90 = if NoSum = "AGE_90_120_SUM" then "AGE_90_OVER_SUM" else NoSum
+		in
+		    Age90
+	lineageTag: 0fe907c2-eb53-5e6f-8d52-68c805f7488b
+
+	annotation PBI_ResultType = Function
+
+/// Converts a HES value to a number. '*' (suppressed by NHS England) and blanks become null; thousands separators are removed.
+expression fnToNumber =
+		(t as nullable text) as nullable number =>
+		    if t = null or Text.Trim(t) = "" or Text.Trim(t) = "*" then null
+		    else Number.FromText(Text.Remove(Text.Trim(t), ","), "en-US")
+	lineageTag: 1e59c540-5075-5fbb-8f5e-25deefaffb91
+
+	annotation PBI_ResultType = Function
+
+/// Proper-cases upper-case NHS organisation names and restores acronyms (NHS, CHEC, ACES).
+expression fnProperCase =
+		(t as text) as text =>
+		let
+		    P = Text.Proper(t),
+		    Fixes = {{"Nhs", "NHS"}, {" And ", " and "}, {" Of ", " of "}, {" The ", " the "}, {" For ", " for "},
+		             {"'S ", "'s "}, {"Chec ", "CHEC "}, {"Aces ", "ACES "}, {"Spamedica", "SpaMedica"},
+		             {"(Chippenham)", "(Chippenham)"}, {" At ", " at "}, {"Bmi ", "BMI "}, {"Ent ", "ENT "}},
+		    Out = List.Accumulate(Fixes, P, (s, f) => Text.Replace(s, f{0}, f{1}))
+		in
+		    if Text.EndsWith(Out, "'S") then Text.Start(Out, Text.Length(Out) - 1) & "s" else Out
+	lineageTag: 75390425-ca85-5524-ba52-26b94dd5abbf
+
+	annotation PBI_ResultType = Function
+

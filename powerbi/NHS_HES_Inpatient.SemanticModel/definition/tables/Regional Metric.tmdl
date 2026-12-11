@@ -1,0 +1,55 @@
+/// Field parameter for the Regional Benchmarking page: switches the regional chart between activity, waits and admission mix.
+table 'Regional Metric'
+	lineageTag: df67c131-4257-5f27-bd0a-9d6bcedde985
+
+	column 'Regional Metric'
+		dataType: string
+		lineageTag: df046b0c-986b-55d3-b911-3700d1cdb116
+		summarizeBy: none
+		sourceColumn: [Value1]
+		sortByColumn: 'Regional Metric Order'
+
+		relatedColumnDetails
+			groupByColumn: 'Regional Metric Fields'
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Regional Metric Fields'
+		dataType: string
+		isHidden
+		lineageTag: 6c074f13-08a2-5e64-981d-1a8e44f0ba00
+		summarizeBy: none
+		sourceColumn: [Value2]
+		sortByColumn: 'Regional Metric Order'
+
+		extendedProperty ParameterMetadata =
+				{
+				  "version": 3,
+				  "kind": 2
+				}
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Regional Metric Order'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: c0529fba-c802-517c-a9fd-57f311062603
+		summarizeBy: sum
+		sourceColumn: [Value3]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Regional Metric' = calculated
+		mode: import
+		source =
+				{
+				    ("FCEs", NAMEOF ( '_Measures'[Total FCEs] ), 0),
+				    ("Mean elective wait (days)", NAMEOF ( '_Measures'[Mean Elective Wait (Days)] ), 1),
+				    ("Waited 18 months plus", NAMEOF ( '_Measures'[Waited 18 Months Plus] ), 2),
+				    ("Emergency rate %", NAMEOF ( '_Measures'[Emergency Rate %] ), 3),
+				    ("Day case rate %", NAMEOF ( '_Measures'[Day Case Rate %] ), 4)
+				}
+
+	annotation PBI_Id = 562560610e9c5883b445d45492229e03
+

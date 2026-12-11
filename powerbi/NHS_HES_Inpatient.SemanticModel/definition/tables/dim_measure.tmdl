@@ -1,0 +1,76 @@
+/// HES measure catalogue (data/reference/measure_catalogue.csv): readable names, groups and units for every standardised measure code across the five files.
+table dim_measure
+	lineageTag: 53f60f60-6834-5dc6-b6f0-28600d543d03
+
+	/// Standardised (upper case) HES measure code.
+	column measure_code
+		dataType: string
+		lineageTag: fcc16365-3dca-5ed3-b80d-743aa63b82db
+		summarizeBy: none
+		sourceColumn: measure_code
+
+		annotation SummarizationSetBy = User
+
+	/// Plain-English measure name.
+	column measure_name
+		dataType: string
+		lineageTag: 3506d142-783f-57c1-a47f-4930f5d0abcf
+		summarizeBy: none
+		sourceColumn: measure_name
+		sortByColumn: measure_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Measure group, e.g. Activity, Admission method, Wait band, Age band, Diagnosis chapter.
+	column measure_group
+		dataType: string
+		lineageTag: 11510311-dcb6-54ce-af2e-2d8324ca6448
+		summarizeBy: none
+		sourceColumn: measure_group
+		sortByColumn: measure_group_sort
+
+		annotation SummarizationSetBy = User
+
+	/// Sort order for measure_group.
+	column measure_group_sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 0fc1e5a7-cad8-5a5f-87b9-a9229244d014
+		summarizeBy: none
+		sourceColumn: measure_group_sort
+
+		annotation SummarizationSetBy = User
+
+	/// count, days or years.
+	column unit
+		dataType: string
+		lineageTag: 773aac64-95b2-5089-ba40-359bc3a04623
+		summarizeBy: none
+		sourceColumn: unit
+
+		annotation SummarizationSetBy = User
+
+	/// Sort order for measure_name.
+	column measure_sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: cbad3db7-b809-5351-be07-a6ff101104a1
+		summarizeBy: none
+		sourceColumn: measure_sort
+
+		annotation SummarizationSetBy = User
+
+	partition dim_measure = m
+		mode: import
+		source =
+				let
+				    Source = fnGetCsv("reference/measure_catalogue.csv", null),
+				    Typed = Table.TransformColumnTypes(Source, {{"measure_code", type text}, {"measure_name", type text},
+				        {"measure_group", type text}, {"measure_group_sort", Int64.Type}, {"unit", type text}, {"measure_sort", Int64.Type}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+
