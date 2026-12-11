@@ -1,0 +1,205 @@
+measure_code,measure_name,measure_group,measure_group_sort,unit,measure_sort
+FAE_SUM,Finished admission episodes,Activity,1,count,1
+FCE_BED_DAYS,FCE bed days,Activity,1,days,2
+FCE_DAY,Day case FCEs,Activity,1,count,3
+FCE_DAY_CASES,Day case FCEs,Activity,1,count,4
+FCE_ORDINARY,Ordinary (overnight) FCEs,Activity,1,count,5
+FCE_SUM,Finished consultant episodes,Activity,1,count,6
+FAE_EMERGENCY_SUM,Emergency admissions,Admission method,2,count,7
+FAE_OTHER_SUM,Other admission method,Admission method,2,count,8
+FAE_PLANNED_SUM,Planned admissions,Admission method,2,count,9
+FAE_WAITLIST_SUM,Waiting list admissions,Admission method,2,count,10
+FCE_FEMALE_SUM,Female FCEs,Gender,3,count,11
+FCE_MALE_SUM,Male FCEs,Gender,3,count,12
+FCE_UNKNOWN_GENDER_SUM,Gender unknown FCEs,Gender,3,count,13
+ELECDUR_CALC_MEAN,"Mean time waited, decision to admit to admission",Time waited,4,days,14
+ELECDUR_CALC_MEDIAN,"Median time waited, decision to admit to admission",Time waited,4,days,15
+MONTHS12_18_SUM,Elective admissions waited 12 to 18 months,Wait band,5,count,16
+MONTHS18_ABOVE_SUM,Elective admissions waited 18 months plus,Wait band,5,count,17
+MONTHS1_2_SUM,Elective admissions waited 1 to 2 months,Wait band,5,count,18
+MONTHS2_3_SUM,Elective admissions waited 2 to 3 months,Wait band,5,count,19
+MONTHS3_6_SUM,Elective admissions waited 3 to 6 months,Wait band,5,count,20
+MONTHS6_9_SUM,Elective admissions waited 6 to 9 months,Wait band,5,count,21
+MONTHS9_12_SUM,Elective admissions waited 9 to 12 months,Wait band,5,count,22
+UNDER_1MONTH_SUM,Elective admissions waited under 1 month,Wait band,5,count,23
+SPELDUR_CALC_MEAN,Mean length of stay,Length of stay,6,days,24
+SPELDUR_CALC_MEDIAN,Median length of stay,Length of stay,6,days,25
+STARTAGE_CALC_MEAN,Mean age at start of episode,Age,7,years,26
+AGE_0_SUM,FCEs aged 0,Age band,8,count,27
+AGE_10_14_SUM,FCEs aged 10-14,Age band,8,count,28
+AGE_15_SUM,FCEs aged 15,Age band,8,count,29
+AGE_16_SUM,FCEs aged 16,Age band,8,count,30
+AGE_17_SUM,FCEs aged 17,Age band,8,count,31
+AGE_18_SUM,FCEs aged 18,Age band,8,count,32
+AGE_19_SUM,FCEs aged 19,Age band,8,count,33
+AGE_1_4_SUM,FCEs aged 1-4,Age band,8,count,34
+AGE_20_24_SUM,FCEs aged 20-24,Age band,8,count,35
+AGE_25_29_SUM,FCEs aged 25-29,Age band,8,count,36
+AGE_30_34_SUM,FCEs aged 30-34,Age band,8,count,37
+AGE_35_39_SUM,FCEs aged 35-39,Age band,8,count,38
+AGE_40_44_SUM,FCEs aged 40-44,Age band,8,count,39
+AGE_45_49_SUM,FCEs aged 45-49,Age band,8,count,40
+AGE_50_54_SUM,FCEs aged 50-54,Age band,8,count,41
+AGE_55_59_SUM,FCEs aged 55-59,Age band,8,count,42
+AGE_5_9_SUM,FCEs aged 5-9,Age band,8,count,43
+AGE_60_64_SUM,FCEs aged 60-64,Age band,8,count,44
+AGE_65_69_SUM,FCEs aged 65-69,Age band,8,count,45
+AGE_70_74_SUM,FCEs aged 70-74,Age band,8,count,46
+AGE_75_79_SUM,FCEs aged 75-79,Age band,8,count,47
+AGE_80_84_SUM,FCEs aged 80-84,Age band,8,count,48
+AGE_85_89_SUM,FCEs aged 85-89,Age band,8,count,49
+AGE_90_OVER_SUM,FCEs aged 90+,Age band,8,count,50
+SES_ELECTIVE_NDC_ZEPIDUR,Zero bed day elective spells (not day cases),Zero bed day spells,9,count,51
+SES_EMERGENCY_NDC_ZEPIDUR,Zero bed day emergency spells (not day cases),Zero bed day spells,9,count,52
+SES_OTHER_NDC_ZEPIDUR,Zero bed day other spells (not day cases),Zero bed day spells,9,count,53
+ARTERIES_VEINS_SUM,FCEs: Arteries and veins (OPCS-4 L),Procedure group,10,count,54
+DIAGNOSTIC_SUM,"FCEs: Diagnostic imaging, testing and rehabilitation (OPCS-4 U)",Procedure group,10,count,55
+EAR_SUM,FCEs: Ear (OPCS-4 D),Procedure group,10,count,56
+ENDOCRINE_SUM,FCEs: Endocrine system and breast (OPCS-4 B),Procedure group,10,count,57
+EYE_SUM,FCEs: Eye (OPCS-4 C),Procedure group,10,count,58
+HEART_SUM,FCEs: Heart (OPCS-4 K),Procedure group,10,count,59
+LOWER_DIGESTIVE_SUM,FCEs: Lower digestive tract (OPCS-4 H),Procedure group,10,count,60
+LOWER_FEMALE_GENITAL_SUM,FCEs: Lower female genital tract (OPCS-4 P),Procedure group,10,count,61
+MALE_GENITAL_SUM,FCEs: Male genital organs (OPCS-4 N),Procedure group,10,count,62
+MISCELLANEOUS_SUM,FCEs: Miscellaneous operations (OPCS-4 X),Procedure group,10,count,63
+MOUTH_SUM,FCEs: Mouth (OPCS-4 F),Procedure group,10,count,64
+NERVOUS_SUM,FCEs: Nervous system (OPCS-4 A),Procedure group,10,count,65
+NO_PROCEDURE_SUM,FCEs with no procedure recorded,Procedure group,10,count,66
+OTHER_ABDOMINAL_SUM,"FCEs: Other abdominal organs, principally digestive (OPCS-4 J)",Procedure group,10,count,67
+OTHER_BONES_JOINTS_SUM,FCEs: Other bones and joints (OPCS-4 W),Procedure group,10,count,68
+PREGNANCY_CHILDBIRTH_SUM,"FCEs: Female genital tract associated with pregnancy, childbirth and the puerperium (OPCS-4 R)",Procedure group,10,count,69
+RESPIRATORY_SUM,FCEs: Respiratory tract (OPCS-4 E),Procedure group,10,count,70
+SKIN_SUM,FCEs: Skin (OPCS-4 S),Procedure group,10,count,71
+SKULL_SPINE_SUM,FCEs: Bones and joints of skull and spine (OPCS-4 V),Procedure group,10,count,72
+SOFT_TISSUE_SUM,FCEs: Soft tissue (OPCS-4 T),Procedure group,10,count,73
+UPPER_DIGESTIVE_SUM,FCEs: Upper digestive tract (OPCS-4 G),Procedure group,10,count,74
+UPPER_FEMALE_GENITAL_SUM,FCEs: Upper female genital tract (OPCS-4 Q),Procedure group,10,count,75
+URINARY_SUM,FCEs: Urinary (OPCS-4 M),Procedure group,10,count,76
+A00_B99,FAEs: Infectious (A00-B99),Diagnosis chapter,11,count,77
+C00_D48,FAEs: Cancer (neoplasms) (C00-D48),Diagnosis chapter,11,count,78
+D50_D89,FAEs: Blood and immune (D50-D89),Diagnosis chapter,11,count,79
+E00_E90,FAEs: Endocrine and metabolic (E00-E90),Diagnosis chapter,11,count,80
+F00_F99,FAEs: Mental health (F00-F99),Diagnosis chapter,11,count,81
+G00_G99,FAEs: Nervous system (G00-G99),Diagnosis chapter,11,count,82
+H00_H59,FAEs: Eye (H00-H59),Diagnosis chapter,11,count,83
+H60_H95,FAEs: Ear (H60-H95),Diagnosis chapter,11,count,84
+I00_I99,FAEs: Circulatory (I00-I99),Diagnosis chapter,11,count,85
+J00_J99,FAEs: Respiratory (J00-J99),Diagnosis chapter,11,count,86
+K00_K93,FAEs: Digestive (K00-K93),Diagnosis chapter,11,count,87
+L00_L99,FAEs: Skin (L00-L99),Diagnosis chapter,11,count,88
+M00_M99,FAEs: Musculoskeletal (M00-M99),Diagnosis chapter,11,count,89
+N00_N99,FAEs: Genitourinary (N00-N99),Diagnosis chapter,11,count,90
+O00_O99,FAEs: Maternity (O00-O99),Diagnosis chapter,11,count,91
+P00_P96,FAEs: Perinatal (P00-P96),Diagnosis chapter,11,count,92
+Q00_Q99,FAEs: Congenital (Q00-Q99),Diagnosis chapter,11,count,93
+R00_R99,FAEs: Symptoms and signs (R00-R99),Diagnosis chapter,11,count,94
+S00_T98,FAEs: Injury and poisoning (S00-T98),Diagnosis chapter,11,count,95
+U00_U89,FAEs: Special purposes (U00-U89),Diagnosis chapter,11,count,96
+Z00_Z99,FAEs: Health status factors (Z00-Z99),Diagnosis chapter,11,count,97
+ASSAULT_SUM,FAEs: assault,External cause,12,count,98
+COMPLICATION_MEDICAL_SURGI_SUM,FAEs: complications of medical and surgical care,External cause,12,count,99
+EVENT_UNDETERMINED_SUM,FAEs: event of undetermined intent,External cause,12,count,100
+LEGAL_INT_WAR_SUM,FAEs: legal intervention and war,External cause,12,count,101
+NO_EXT_CAUSE_SUM,FAEs: no external cause recorded,External cause,12,count,102
+OTHER_EXT_CAUSE_SUM,FAEs: other external causes,External cause,12,count,103
+SELF_HARM_SUM,FAEs: intentional self-harm,External cause,12,count,104
+SEQUELAE_EXT_CAUSES_SUM,FAEs: sequelae of external causes,External cause,12,count,105
+SUPPLIMENTARY_FACTORS_SUM,FAEs: supplementary factors,External cause,12,count,106
+TRANSPORT_ACCIDENT_SUM,FAEs: transport accidents,External cause,12,count,107
+&,FCEs: main specialty & not known,Main specialty,13,count,108
+100,FCEs: main specialty 100 General Surgery,Main specialty,13,count,109
+101,FCEs: main specialty 101 Urology,Main specialty,13,count,110
+107,FCEs: main specialty 107 Vascular Surgery,Main specialty,13,count,111
+110,FCEs: main specialty 110 Trauma and Orthopaedics,Main specialty,13,count,112
+120,FCEs: main specialty 120 Ear Nose and Throat,Main specialty,13,count,113
+130,FCEs: main specialty 130 Ophthalmology,Main specialty,13,count,114
+140,FCEs: main specialty 140 Oral Surgery,Main specialty,13,count,115
+141,FCEs: main specialty 141 Restorative Dentistry,Main specialty,13,count,116
+142,FCEs: main specialty 142 Paediatric Dentistry,Main specialty,13,count,117
+143,FCEs: main specialty 143 Orthodontics,Main specialty,13,count,118
+145,FCEs: main specialty 145 Oral and Maxillofacial Surgery,Main specialty,13,count,119
+147,FCEs: main specialty 147 Periodontics,Main specialty,13,count,120
+148,FCEs: main specialty 148 Prosthodontics,Main specialty,13,count,121
+149,FCEs: main specialty 149 Surgical Dentistry,Main specialty,13,count,122
+150,FCEs: main specialty 150 Neurosurgery,Main specialty,13,count,123
+160,FCEs: main specialty 160 Plastic Surgery,Main specialty,13,count,124
+170,FCEs: main specialty 170 Cardiothoracic Surgery,Main specialty,13,count,125
+171,FCEs: main specialty 171 Paediatric Surgery,Main specialty,13,count,126
+180,FCEs: main specialty 180 Emergency Medicine,Main specialty,13,count,127
+190,FCEs: main specialty 190 Anaesthetics,Main specialty,13,count,128
+191,FCEs: main specialty 191 Pain Management,Main specialty,13,count,129
+192,FCEs: main specialty 192 Intensive Care Medicine,Main specialty,13,count,130
+300,FCEs: main specialty 300 General Internal Medicine,Main specialty,13,count,131
+301,FCEs: main specialty 301 Gastroenterology,Main specialty,13,count,132
+302,FCEs: main specialty 302 Endocrinology and Diabetes,Main specialty,13,count,133
+303,FCEs: main specialty 303 Clinical Haematology,Main specialty,13,count,134
+304,FCEs: main specialty 304 Clinical Physiology,Main specialty,13,count,135
+305,FCEs: main specialty 305 Clinical Pharmacology,Main specialty,13,count,136
+310,FCEs: main specialty 310 Audio Vestibular Medicine,Main specialty,13,count,137
+311,FCEs: main specialty 311 Clinical Genetics,Main specialty,13,count,138
+313,FCEs: main specialty 313 Clinical Immunology,Main specialty,13,count,139
+314,FCEs: main specialty 314 Rehabilitation Medicine,Main specialty,13,count,140
+315,FCEs: main specialty 315 Palliative Medicine,Main specialty,13,count,141
+317,FCEs: main specialty 317 Allergy,Main specialty,13,count,142
+320,FCEs: main specialty 320 Cardiology,Main specialty,13,count,143
+321,FCEs: main specialty 321 Paediatric Cardiology,Main specialty,13,count,144
+325,FCEs: main specialty 325 Sport and Exercise Medicine,Main specialty,13,count,145
+326,FCEs: main specialty 326 Acute Internal Medicine,Main specialty,13,count,146
+330,FCEs: main specialty 330 Dermatology,Main specialty,13,count,147
+340,FCEs: main specialty 340 Respiratory Medicine,Main specialty,13,count,148
+350,FCEs: main specialty 350 Infectious Diseases,Main specialty,13,count,149
+352,FCEs: main specialty 352 Tropical Medicine,Main specialty,13,count,150
+360,FCEs: main specialty 360 Genitourinary Medicine,Main specialty,13,count,151
+361,FCEs: main specialty 361 Renal Medicine,Main specialty,13,count,152
+370,FCEs: main specialty 370 Medical Oncology,Main specialty,13,count,153
+371,FCEs: main specialty 371 Nuclear Medicine,Main specialty,13,count,154
+400,FCEs: main specialty 400 Neurology,Main specialty,13,count,155
+401,FCEs: main specialty 401 Clinical Neurophysiology,Main specialty,13,count,156
+410,FCEs: main specialty 410 Rheumatology,Main specialty,13,count,157
+420,FCEs: main specialty 420 Paediatrics,Main specialty,13,count,158
+421,FCEs: main specialty 421 Paediatric Neurology,Main specialty,13,count,159
+430,FCEs: main specialty 430 Geriatric Medicine,Main specialty,13,count,160
+450,FCEs: main specialty 450 Dental Medicine,Main specialty,13,count,161
+451,FCEs: main specialty 451 Special Care Dentistry,Main specialty,13,count,162
+460,FCEs: main specialty 460 Medical Ophthalmology,Main specialty,13,count,163
+499,FCEs: main specialty 499 (no description in seed),Main specialty,13,count,164
+500,FCEs: main specialty 500 Obstetrics and Gynaecology,Main specialty,13,count,165
+501,FCEs: main specialty 501 Obstetrics,Main specialty,13,count,166
+502,FCEs: main specialty 502 Gynaecology,Main specialty,13,count,167
+504,FCEs: main specialty 504 Community Sexual and Reproductive Health,Main specialty,13,count,168
+560,FCEs: main specialty 560 Midwifery,Main specialty,13,count,169
+600,FCEs: main specialty 600 General Medical Practice,Main specialty,13,count,170
+601,FCEs: main specialty 601 General Dental Practice,Main specialty,13,count,171
+700,FCEs: main specialty 700 Learning Disability,Main specialty,13,count,172
+710,FCEs: main specialty 710 Adult Mental Illness,Main specialty,13,count,173
+711,FCEs: main specialty 711 Child and Adolescent Psychiatry,Main specialty,13,count,174
+712,FCEs: main specialty 712 Forensic Psychiatry,Main specialty,13,count,175
+713,FCEs: main specialty 713 Medical Psychotherapy,Main specialty,13,count,176
+715,FCEs: main specialty 715 Old Age Psychiatry,Main specialty,13,count,177
+800,FCEs: main specialty 800 Clinical Oncology,Main specialty,13,count,178
+810,FCEs: main specialty 810 Radiology,Main specialty,13,count,179
+820,FCEs: main specialty 820 General Pathology,Main specialty,13,count,180
+821,FCEs: main specialty 821 Blood Transfusion,Main specialty,13,count,181
+822,FCEs: main specialty 822 Chemical Pathology,Main specialty,13,count,182
+823,FCEs: main specialty 823 Haematology,Main specialty,13,count,183
+824,FCEs: main specialty 824 Histopathology,Main specialty,13,count,184
+830,FCEs: main specialty 830 Immunopathology,Main specialty,13,count,185
+831,FCEs: main specialty 831 Medical Microbiology and Virology,Main specialty,13,count,186
+833,FCEs: main specialty 833 Medical Microbiology,Main specialty,13,count,187
+834,FCEs: main specialty 834 Medical Virology,Main specialty,13,count,188
+900,FCEs: main specialty 900 Community Medicine,Main specialty,13,count,189
+901,FCEs: main specialty 901 Occupational Medicine,Main specialty,13,count,190
+902,FCEs: main specialty 902 Community Health Services Dental,Main specialty,13,count,191
+903,FCEs: main specialty 903 Public Health Medicine,Main specialty,13,count,192
+950,FCEs: main specialty 950 Nursing,Main specialty,13,count,193
+960,FCEs: main specialty 960 Allied Health Professional,Main specialty,13,count,194
+IMD DECILE GROUP (FCE) - LESS DEPRIVED 10%,FCEs: IMD less deprived 10%,IMD decile (FCE),14,count,195
+IMD DECILE GROUP (FCE) - LESS DEPRIVED 10-20%,FCEs: IMD less deprived 10-20%,IMD decile (FCE),14,count,196
+IMD DECILE GROUP (FCE) - LESS DEPRIVED 20-30%,FCEs: IMD less deprived 20-30%,IMD decile (FCE),14,count,197
+IMD DECILE GROUP (FCE) - LESS DEPRIVED 30-40%,FCEs: IMD less deprived 30-40%,IMD decile (FCE),14,count,198
+IMD DECILE GROUP (FCE) - LESS DEPRIVED 40-50%,FCEs: IMD less deprived 40-50%,IMD decile (FCE),14,count,199
+IMD DECILE GROUP (FCE) - MORE DEPRIVED 10-20%,FCEs: IMD more deprived 10-20%,IMD decile (FCE),14,count,200
+IMD DECILE GROUP (FCE) - MORE DEPRIVED 20-30%,FCEs: IMD more deprived 20-30%,IMD decile (FCE),14,count,201
+IMD DECILE GROUP (FCE) - MORE DEPRIVED 30-40%,FCEs: IMD more deprived 30-40%,IMD decile (FCE),14,count,202
+IMD DECILE GROUP (FCE) - MORE DEPRIVED 40-50%,FCEs: IMD more deprived 40-50%,IMD decile (FCE),14,count,203
+IMD DECILE GROUP (FCE) - MOST DEPRIVED 10%,FCEs: IMD most deprived 10%,IMD decile (FCE),14,count,204

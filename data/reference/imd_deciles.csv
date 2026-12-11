@@ -1,0 +1,11 @@
+breakdown_key,imd_decile,decile_number,imd_short_label,deprivation_half
+IMD_DECILE|Most deprived 10%,Most deprived 10%,1,D1 most,More deprived half
+IMD_DECILE|More deprived 10-20%,More deprived 10-20%,2,D2,More deprived half
+IMD_DECILE|More deprived 20-30%,More deprived 20-30%,3,D3,More deprived half
+IMD_DECILE|More deprived 30-40%,More deprived 30-40%,4,D4,More deprived half
+IMD_DECILE|More deprived 40-50%,More deprived 40-50%,5,D5,More deprived half
+IMD_DECILE|Less deprived 40-50%,Less deprived 40-50%,6,D6,Less deprived half
+IMD_DECILE|Less deprived 30-40%,Less deprived 30-40%,7,D7,Less deprived half
+IMD_DECILE|Less deprived 20-30%,Less deprived 20-30%,8,D8,Less deprived half
+IMD_DECILE|Less deprived 10-20%,Less deprived 10-20%,9,D9,Less deprived half
+IMD_DECILE|Least deprived 10%,Least deprived 10%,10,D10 least,Less deprived half

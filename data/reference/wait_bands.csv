@@ -1,0 +1,9 @@
+measure_code,wait_band,wait_band_sort,months_lower,months_upper,wait_band_group,wait_band_group_sort,is_long_wait_6m_plus
+UNDER_1MONTH_SUM,Under 1 month,1,0,1,Under 1 month,1,N
+MONTHS1_2_SUM,1 to 2 months,2,1,2,1 to 3 months,2,N
+MONTHS2_3_SUM,2 to 3 months,3,2,3,1 to 3 months,2,N
+MONTHS3_6_SUM,3 to 6 months,4,3,6,3 to 6 months,3,N
+MONTHS6_9_SUM,6 to 9 months,5,6,9,6 to 12 months,4,Y
+MONTHS9_12_SUM,9 to 12 months,6,9,12,6 to 12 months,4,Y
+MONTHS12_18_SUM,12 to 18 months,7,12,18,12 to 18 months,5,Y
+MONTHS18_ABOVE_SUM,18 months plus,8,18,,18 months plus,6,Y

@@ -1,0 +1,11 @@
+measure_code,external_cause,sort_order
+ASSAULT_SUM,Assault,1
+COMPLICATION_MEDICAL_SURGI_SUM,Complications of medical and surgical care,2
+EVENT_UNDETERMINED_SUM,Event of undetermined intent,3
+LEGAL_INT_WAR_SUM,Legal intervention and war,4
+NO_EXT_CAUSE_SUM,No external cause recorded,5
+OTHER_EXT_CAUSE_SUM,Other external causes,6
+SELF_HARM_SUM,Intentional self-harm,7
+SEQUELAE_EXT_CAUSES_SUM,Sequelae of external causes,8
+SUPPLIMENTARY_FACTORS_SUM,Supplementary factors,9
+TRANSPORT_ACCIDENT_SUM,Transport accidents,10

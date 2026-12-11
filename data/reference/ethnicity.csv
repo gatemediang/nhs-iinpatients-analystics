@@ -1,0 +1,19 @@
+breakdown_key,ethnicity,ethnicity_sort,ethnic_group_broad,ethnic_group_broad_sort,is_not_stated
+ETHNICITY|British (White),British (White),1,White,1,N
+ETHNICITY|Irish (White),Irish (White),2,White,1,N
+ETHNICITY|Any other White background,Any other White background,3,White,1,N
+ETHNICITY|White and Black Caribbean (Mixed),White and Black Caribbean (Mixed),4,Mixed,2,N
+ETHNICITY|White and Black African (Mixed),White and Black African (Mixed),5,Mixed,2,N
+ETHNICITY|White and Asian (Mixed),White and Asian (Mixed),6,Mixed,2,N
+ETHNICITY|Any other Mixed background,Any other Mixed background,7,Mixed,2,N
+ETHNICITY|Indian (Asian or Asian British),Indian (Asian or Asian British),8,Asian or Asian British,3,N
+ETHNICITY|Pakistani (Asian or Asian British),Pakistani (Asian or Asian British),9,Asian or Asian British,3,N
+ETHNICITY|Bangladeshi (Asian or Asian British),Bangladeshi (Asian or Asian British),10,Asian or Asian British,3,N
+ETHNICITY|Any other Asian background,Any other Asian background,11,Asian or Asian British,3,N
+ETHNICITY|Caribbean (Black or Black British),Caribbean (Black or Black British),12,Black or Black British,4,N
+ETHNICITY|African (Black or Black British),African (Black or Black British),13,Black or Black British,4,N
+ETHNICITY|Any other Black background,Any other Black background,14,Black or Black British,4,N
+ETHNICITY|Chinese (other ethnic group),Chinese (other ethnic group),15,Other ethnic group,5,N
+ETHNICITY|Any other ethnic group,Any other ethnic group,16,Other ethnic group,5,N
+ETHNICITY|Not stated,Not stated,17,Not stated or not known,6,Y
+ETHNICITY|Not known,Not known,18,Not stated or not known,6,Y
