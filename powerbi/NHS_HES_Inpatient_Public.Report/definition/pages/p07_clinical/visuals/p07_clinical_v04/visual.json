@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p07_clinical_v04",
   "position": {
     "x": 492,
     "y": 72,
     "z": 400,
-    "height": 340,
     "width": 440,
+    "height": 340,
     "tabOrder": 400
   },
   "visual": {
@@ -27,8 +27,7 @@
                 }
               },
               "queryRef": "dim_procedure_group.procedure_group_label",
-              "nativeQueryRef": "procedure_group_label",
-              "active": true
+              "nativeQueryRef": "procedure_group_label"
             }
           ]
         },
@@ -66,7 +65,8 @@
             },
             "direction": "Descending"
           }
-        ]
+        ],
+        "isDefaultSort": false
       }
     },
     "objects": {

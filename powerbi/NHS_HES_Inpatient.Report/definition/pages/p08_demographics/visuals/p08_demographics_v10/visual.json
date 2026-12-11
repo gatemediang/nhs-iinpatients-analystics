@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p08_demographics_v10",
   "position": {
     "x": 16,
     "y": 472,
     "z": 1000,
-    "height": 210,
     "width": 760,
+    "height": 210,
     "tabOrder": 1000
   },
   "visual": {
@@ -27,8 +27,7 @@
                 }
               },
               "queryRef": "dim_ethnicity.ethnicity",
-              "nativeQueryRef": "ethnicity",
-              "active": true
+              "nativeQueryRef": "ethnicity"
             }
           ]
         },

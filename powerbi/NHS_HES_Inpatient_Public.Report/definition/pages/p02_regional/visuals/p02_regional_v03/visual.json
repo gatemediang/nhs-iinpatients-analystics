@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p02_regional_v03",
   "position": {
     "x": 16,
     "y": 72,
     "z": 300,
-    "height": 230,
     "width": 240,
+    "height": 230,
     "tabOrder": 300
   },
   "visual": {
@@ -27,8 +27,7 @@
                 }
               },
               "queryRef": "Regional Metric.Regional Metric",
-              "nativeQueryRef": "Regional Metric",
-              "active": true
+              "nativeQueryRef": "Regional Metric"
             }
           ]
         }
@@ -115,6 +114,19 @@
               "expr": {
                 "Literal": {
                   "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "general": [
+        {
+          "properties": {
+            "altText": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Slicer: Metric'"
                 }
               }
             }

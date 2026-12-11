@@ -116,6 +116,8 @@ class Page:
             vco["title"] = [{"properties": {"show": lit(True), "text": lit(title), "fontSize": num(11), "bold": lit(True), "fontColor": color(TEXT)}}]
         elif "title" not in vco:
             vco["title"] = [{"properties": {"show": lit(False)}}]
+        auto = visual.pop("_alt", None)
+        alt = alt or auto
         if alt:
             vco["general"] = [{"properties": {"altText": lit(alt)}}]
         if container:
@@ -150,7 +152,7 @@ def textbox(paragraphs):
 
 
 def card(measure, label=None, size=24, colour=DARK_BLUE):
-    vis = {"visualType": "card", "query": query({"Values": [(M(measure), label) if label else M(measure)]}),
+    vis = {"_alt": f"Card showing {label or measure}", "visualType": "card", "query": query({"Values": [(M(measure), label) if label else M(measure)]}),
            "objects": {"labels": [{"properties": {"fontSize": num(size), "color": color(colour), "fontFamily": lit("Segoe UI Semibold")}}],
                        "categoryLabels": [{"properties": {"show": lit(True), "fontSize": num(9), "color": color(DARK_GREY)}}]}}
     return vis
@@ -198,8 +200,16 @@ def matrix(rows, columns, values, extra=None):
     return vis
 
 
+def field_label(field):
+    """Readable name of a column reference, for default alt text."""
+    try:
+        return field["Column"]["Property"].replace("_", " ")
+    except (KeyError, TypeError):
+        return "selection"
+
+
 def slicer(field, mode="Dropdown", single=False, header=None):
-    vis = {"visualType": "slicer", "query": query({"Values": [field]}),
+    vis = {"_alt": f"Slicer: {header or field_label(field)}", "visualType": "slicer", "query": query({"Values": [field]}),
            "objects": {"data": [{"properties": {"mode": lit(mode)}}],
                        "selection": [{"properties": {"singleSelect": lit(single), "strictSingleSelect": lit(single)}}],
                        "header": [{"properties": {"show": lit(True), "fontColor": color(TEXT), "textSize": num(9)} | ({"text": lit(header)} if header else {})}]}}

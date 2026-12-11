@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p04_provider_v03",
   "position": {
     "x": 16,
     "y": 72,
     "z": 300,
-    "height": 56,
     "width": 240,
+    "height": 56,
     "tabOrder": 300
   },
   "visual": {
@@ -27,8 +27,7 @@
                 }
               },
               "queryRef": "dim_organisation.region_name",
-              "nativeQueryRef": "region_name",
-              "active": true
+              "nativeQueryRef": "region_name"
             }
           ]
         }
@@ -115,6 +114,19 @@
               "expr": {
                 "Literal": {
                   "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "general": [
+        {
+          "properties": {
+            "altText": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Slicer: Region (ODS)'"
                 }
               }
             }

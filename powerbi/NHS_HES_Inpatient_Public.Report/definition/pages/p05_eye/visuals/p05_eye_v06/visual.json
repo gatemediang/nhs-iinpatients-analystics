@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p05_eye_v06",
   "position": {
     "x": 16,
     "y": 304,
     "z": 600,
-    "height": 180,
     "width": 600,
+    "height": 180,
     "tabOrder": 600
   },
   "visual": {
@@ -131,7 +131,8 @@
             },
             "direction": "Descending"
           }
-        ]
+        ],
+        "isDefaultSort": false
       }
     },
     "objects": {

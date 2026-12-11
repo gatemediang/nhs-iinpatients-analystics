@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p11_provider_detail_v13",
   "position": {
     "x": 652,
     "y": 438,
     "z": 1300,
-    "height": 244,
     "width": 612,
+    "height": 244,
     "tabOrder": 1300
   },
   "visual": {
@@ -27,8 +27,7 @@
                 }
               },
               "queryRef": "dim_diagnosis_chapter.chapter_label",
-              "nativeQueryRef": "chapter_label",
-              "active": true
+              "nativeQueryRef": "chapter_label"
             }
           ]
         },
@@ -66,7 +65,8 @@
             },
             "direction": "Descending"
           }
-        ]
+        ],
+        "isDefaultSort": false
       }
     },
     "objects": {

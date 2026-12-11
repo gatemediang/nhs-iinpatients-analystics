@@ -111,6 +111,19 @@
             }
           }
         }
+      ],
+      "general": [
+        {
+          "properties": {
+            "altText": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Card showing Ethnicity not stated or not known (England)'"
+                }
+              }
+            }
+          }
+        }
       ]
     }
   }

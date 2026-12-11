@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p03_waits_v10",
   "position": {
     "x": 532,
     "y": 176,
     "z": 1000,
-    "height": 240,
     "width": 732,
+    "height": 240,
     "tabOrder": 1000
   },
   "visual": {
@@ -27,26 +27,7 @@
                 }
               },
               "queryRef": "dim_organisation.region_name",
-              "nativeQueryRef": "region_name",
-              "active": true
-            }
-          ]
-        },
-        "Series": {
-          "projections": [
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "dim_wait_band"
-                    }
-                  },
-                  "Property": "wait_band_group"
-                }
-              },
-              "queryRef": "dim_wait_band.wait_band_group",
-              "nativeQueryRef": "wait_band_group"
+              "nativeQueryRef": "region_name"
             }
           ]
         },
@@ -65,6 +46,24 @@
               },
               "queryRef": "_Measures.Elective Admissions with Recorded Wait",
               "nativeQueryRef": "Elective Admissions with Recorded Wait"
+            }
+          ]
+        },
+        "Series": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_wait_band"
+                    }
+                  },
+                  "Property": "wait_band_group"
+                }
+              },
+              "queryRef": "dim_wait_band.wait_band_group",
+              "nativeQueryRef": "wait_band_group"
             }
           ]
         }

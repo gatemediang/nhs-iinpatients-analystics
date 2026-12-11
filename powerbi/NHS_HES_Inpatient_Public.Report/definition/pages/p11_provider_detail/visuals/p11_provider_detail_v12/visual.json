@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p11_provider_detail_v12",
   "position": {
     "x": 16,
     "y": 438,
     "z": 1200,
-    "height": 244,
     "width": 620,
+    "height": 244,
     "tabOrder": 1200
   },
   "visual": {
@@ -27,8 +27,7 @@
                 }
               },
               "queryRef": "dim_age_band.age_band_summary",
-              "nativeQueryRef": "age_band_summary",
-              "active": true
+              "nativeQueryRef": "age_band_summary"
             }
           ]
         },

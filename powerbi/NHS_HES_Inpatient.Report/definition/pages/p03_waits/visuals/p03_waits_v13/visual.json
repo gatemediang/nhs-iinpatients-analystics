@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p03_waits_v13",
   "position": {
     "x": 988,
     "y": 432,
     "z": 1300,
-    "height": 130,
     "width": 276,
+    "height": 130,
     "tabOrder": 1300
   },
   "visual": {
@@ -27,8 +27,7 @@
                 }
               },
               "queryRef": "Scenario Reduction.Scenario Reduction",
-              "nativeQueryRef": "Scenario Reduction",
-              "active": true
+              "nativeQueryRef": "Scenario Reduction"
             }
           ]
         }
@@ -115,6 +114,19 @@
               "expr": {
                 "Literal": {
                   "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "general": [
+        {
+          "properties": {
+            "altText": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Slicer: What-if: reduce 18m+ waits by %'"
                 }
               }
             }

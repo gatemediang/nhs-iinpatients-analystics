@@ -172,7 +172,7 @@ Day cases make up 38.4% of all FCEs in England (8,661,338 of 22,555,615). That f
 
 ## T-SQL Reference
 
-SQL query patterns for the same analysis are in [T-SQL.md](T-SQL.md). That file predates the Power BI build and was not re-run or reconciled against it, so treat it as a reference, not a tested implementation.
+[T-SQL.md](T-SQL.md) has 30 T-SQL blocks covering the same analysis in SQL Server: table creation and BULK INSERT, staging views that turn suppressed `*` values into NULL, and queries for each report area. Every block was run against the CSVs in `data/` (translated to DuckDB with sqlglot, not on SQL Server itself), and the figures in its comments are the results, which match the Power BI model.
 
 ---
 
@@ -722,7 +722,7 @@ Only **135,157 FAEs (0.7% of all admissions)** are recorded under ICD-10 F00–F
 The 12 report pages are listed under [Power BI Report (PBIP)](#power-bi-report-pbip). Design choices:
 - NHS Identity colours. Red is reserved for outliers and failures. Warm yellow and aqua are not used for small text (WCAG contrast).
 - Every page has a header that states the definition in use. Every visible page has a Home button and a source footer; the drill-through page has a Back button.
-- Charts and tables have alt text, and every slicer has a label. Cards show their label as visible text.
+- Every visual (charts, tables, cards and slicers) has alt text, and every slicer has a visible label.
 
 ### How the Model Prevents Common Errors
 

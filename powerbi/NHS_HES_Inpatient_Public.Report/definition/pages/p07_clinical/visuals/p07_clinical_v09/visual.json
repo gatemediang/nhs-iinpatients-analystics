@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p07_clinical_v09",
   "position": {
     "x": 16,
     "y": 428,
     "z": 900,
-    "height": 254,
     "width": 560,
+    "height": 254,
     "tabOrder": 900
   },
   "visual": {
@@ -103,7 +103,8 @@
             },
             "direction": "Descending"
           }
-        ]
+        ],
+        "isDefaultSort": false
       }
     },
     "objects": {

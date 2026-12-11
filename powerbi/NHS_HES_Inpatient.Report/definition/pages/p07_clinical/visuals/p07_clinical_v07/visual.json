@@ -111,6 +111,19 @@
             }
           }
         }
+      ],
+      "general": [
+        {
+          "properties": {
+            "altText": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Card showing Mental health FAEs (F00-F99) - see caveat'"
+                }
+              }
+            }
+          }
+        }
       ]
     }
   }

@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p05_eye_v04",
   "position": {
     "x": 436,
     "y": 72,
     "z": 400,
-    "height": 220,
     "width": 410,
+    "height": 220,
     "tabOrder": 400
   },
   "visual": {
@@ -27,8 +27,7 @@
                 }
               },
               "queryRef": "dim_organisation.provider_group",
-              "nativeQueryRef": "provider_group",
-              "active": true
+              "nativeQueryRef": "provider_group"
             }
           ]
         },
@@ -66,7 +65,8 @@
             },
             "direction": "Descending"
           }
-        ]
+        ],
+        "isDefaultSort": false
       }
     },
     "objects": {

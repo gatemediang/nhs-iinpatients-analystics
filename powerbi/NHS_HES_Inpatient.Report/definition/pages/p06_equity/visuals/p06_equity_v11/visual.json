@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p06_equity_v11",
   "position": {
     "x": 16,
     "y": 452,
     "z": 1100,
-    "height": 230,
     "width": 520,
+    "height": 230,
     "tabOrder": 1100
   },
   "visual": {
@@ -27,8 +27,7 @@
                 }
               },
               "queryRef": "dim_ethnicity.ethnic_group_broad",
-              "nativeQueryRef": "ethnic_group_broad",
-              "active": true
+              "nativeQueryRef": "ethnic_group_broad"
             }
           ]
         },

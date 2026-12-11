@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p07_clinical_v03",
   "position": {
     "x": 16,
     "y": 72,
     "z": 300,
-    "height": 340,
     "width": 460,
+    "height": 340,
     "tabOrder": 300
   },
   "visual": {
@@ -27,8 +27,7 @@
                 }
               },
               "queryRef": "dim_diagnosis_chapter.chapter_label",
-              "nativeQueryRef": "chapter_label",
-              "active": true
+              "nativeQueryRef": "chapter_label"
             }
           ]
         },
@@ -66,7 +65,8 @@
             },
             "direction": "Descending"
           }
-        ]
+        ],
+        "isDefaultSort": false
       }
     },
     "objects": {

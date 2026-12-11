@@ -111,6 +111,19 @@
             }
           }
         }
+      ],
+      "general": [
+        {
+          "properties": {
+            "altText": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Card showing FCEs aged under 16'"
+                }
+              }
+            }
+          }
+        }
       ]
     }
   }

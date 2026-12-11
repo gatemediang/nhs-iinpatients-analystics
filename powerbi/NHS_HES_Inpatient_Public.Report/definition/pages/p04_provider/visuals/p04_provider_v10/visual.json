@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p04_provider_v10",
   "position": {
     "x": 888,
     "y": 280,
     "z": 1000,
-    "height": 192,
     "width": 376,
+    "height": 192,
     "tabOrder": 1000
   },
   "visual": {
@@ -103,7 +103,8 @@
             },
             "direction": "Descending"
           }
-        ]
+        ],
+        "isDefaultSort": false
       }
     },
     "objects": {

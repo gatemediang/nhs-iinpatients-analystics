@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p06_equity_v08",
   "position": {
     "x": 16,
     "y": 176,
     "z": 800,
-    "height": 200,
     "width": 200,
+    "height": 200,
     "tabOrder": 800
   },
   "visual": {
@@ -27,8 +27,7 @@
                 }
               },
               "queryRef": "Deprivation Metric.Deprivation Metric",
-              "nativeQueryRef": "Deprivation Metric",
-              "active": true
+              "nativeQueryRef": "Deprivation Metric"
             }
           ]
         }
@@ -115,6 +114,19 @@
               "expr": {
                 "Literal": {
                   "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "general": [
+        {
+          "properties": {
+            "altText": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Slicer: Metric'"
                 }
               }
             }

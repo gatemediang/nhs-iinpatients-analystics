@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p11_provider_detail_v10",
   "position": {
     "x": 16,
     "y": 172,
     "z": 1000,
-    "height": 250,
     "width": 620,
+    "height": 250,
     "tabOrder": 1000
   },
   "visual": {
@@ -27,8 +27,7 @@
                 }
               },
               "queryRef": "dim_wait_band.wait_band",
-              "nativeQueryRef": "wait_band",
-              "active": true
+              "nativeQueryRef": "wait_band"
             }
           ]
         },

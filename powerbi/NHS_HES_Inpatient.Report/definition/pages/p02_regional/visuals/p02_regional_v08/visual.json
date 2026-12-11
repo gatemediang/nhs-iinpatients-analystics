@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p02_regional_v08",
   "position": {
     "x": 848,
     "y": 388,
     "z": 800,
-    "height": 290,
     "width": 416,
+    "height": 290,
     "tabOrder": 800
   },
   "visual": {
@@ -103,7 +103,8 @@
             },
             "direction": "Descending"
           }
-        ]
+        ],
+        "isDefaultSort": false
       }
     },
     "objects": {

@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p08_demographics_v11",
   "position": {
     "x": 792,
     "y": 472,
     "z": 1100,
-    "height": 210,
     "width": 472,
+    "height": 210,
     "tabOrder": 1100
   },
   "visual": {
@@ -27,8 +27,7 @@
                 }
               },
               "queryRef": "dim_age_band.life_stage",
-              "nativeQueryRef": "life_stage",
-              "active": true
+              "nativeQueryRef": "life_stage"
             }
           ]
         },

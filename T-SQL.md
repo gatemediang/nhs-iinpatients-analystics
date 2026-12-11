@@ -1,20 +1,32 @@
-# NHS HES Inpatient Admissions Analytics — T-SQL Code Reference
+# NHS HES Inpatient Admissions Analytics: T-SQL Code Reference
 
 > **Hospital Episode Statistics · Admitted Patient Care · England · FY 2024/25**
 >
-> This file contains 30 production-ready, fully commented T-SQL blocks that replicate and
-> extend every Power BI DAX measure built in the NHS HES Analytics model.
-> Each block is independently executable, clearly labelled, and delivers a named clinical insight.
+> This file has 30 commented T-SQL blocks. They reproduce the headline figures of the Power BI
+> semantic model in SQL Server, and add analyses the model does not have (each block says which).
+> Blocks 2 to 30 read the staging views that Block 1 creates, so run Block 1 first.
 >
-> **Assumed table names** (import HES CSV files into SQL Server with these names):
-> - `dbo.HES_Planning`    ← hosp-epis-stat-admi-pla-2024-25.csv
-> - `dbo.HES_Other`       ← hosp-epis-stat-admi-oth-2024-25.csv
-> - `dbo.HES_Procedures`  ← hosp-epis-stat-admi-proc-2024-25.csv
-> - `dbo.HES_Diagnoses`   ← hosp-epis-stat-admi-diag-2024-25.csv
-> - `dbo.HES_Provider`    ← hosp-epis-stat-admi-hosp-provider-2024-25-tab.csv
+> **Tables** (Block 0 creates them; load each CSV from `data/` into the matching table):
+> - `dbo.HES_Planning`   ← hosp-epis-stat-admi-pla-2024-25.csv (England, region and provider rows)
+> - `dbo.HES_Other`      ← hosp-epis-stat-admi-oth-2024-25.csv (national breakdowns)
+> - `dbo.HES_Procedures` ← hosp-epis-stat-admi-proc-2024-25.csv
+> - `dbo.HES_Diagnoses`  ← hosp-epis-stat-admi-diag-2024-25.csv
 >
-> **Key assumption:** MEASURE_VALUE is imported as NVARCHAR (contains suppressed `*` values).
-> All blocks use `TRY_CAST(...AS DECIMAL(18,4))` to safely handle suppression.
+> The provider tab file (`hosp-epis-stat-admi-hosp-provider-2024-25-tab.csv`) is a wide
+> presentation table with multi-row headers, so it is not loaded here. The Power BI model uses it
+> only for a reconciliation check.
+>
+> **Suppression:** NHS England replaces small counts with `*`. The value columns are loaded as
+> NVARCHAR, and the staging views convert them with `TRY_CAST(... AS DECIMAL(18,4))`, so a
+> suppressed cell becomes NULL (the same as BLANK in DAX). Queries read the numeric columns only.
+>
+> **Wait bands:** the HES wait bands count elective admissions in the year by how long the patient
+> had waited (decision to admit to admission). They are completed waits, not the waiting list, and
+> they are not referral to treatment (RTT) times.
+>
+> **How this file was tested:** every block was run against the five CSVs in `data/`. The blocks
+> were translated from T-SQL to DuckDB with sqlglot, and the figures in the comments are the
+> results. They match the Power BI model's DAX results. The test did not use SQL Server itself.
 >
 > **NHS data source:** https://digital.nhs.uk/data-and-information/publications/statistical/hospital-admitted-patient-care-activity
 > **Licence:** Open Government Licence v3.0
@@ -23,38 +35,104 @@
 
 ## Table of Contents
 
-| # | Section | Key Insight |
+| # | Section | Key figure |
 |---|---------|-------------|
-| 1 | [Schema & Staging Views](#1--schema--staging-views) | Setup — suppression fix, computed columns |
-| 2 | [National Headline KPIs](#2--national-headline-kpis) | 22.55M FCEs · Day Case Rate 38.4% |
-| 3 | [Admission Type Breakdown](#3--admission-type-breakdown) | Elective Demand Ratio 2.78 |
-| 4 | [Emergency & Urgent Care](#4--emergency--urgent-care) | Emergency Rate 35.8% · 6.6M unplanned |
-| 5 | [Elective Waiting Times](#5--elective-waiting-times) | Mean 83.6d vs Median 34d — 2.46× skew |
-| 6 | [Backlog Wait Band Distribution](#6--backlog-wait-band-distribution) | 72,587 patients waiting 18m+ |
-| 7 | [Regional Benchmarking](#7--regional-benchmarking) | South West 125.8d wait — 90% above London |
-| 8 | [18m+ Backlog by Region](#8--18m-backlog-by-region) | South West = 43% of national backlog |
-| 9 | [Backlog Scenario Modelling](#9--backlog-scenario-modelling) | What-if capacity clearance projections |
-| 10 | [IMD Deprivation Gradient](#10--imd-deprivation-gradient) | Monotonic gradient across all 10 deciles |
-| 11 | [Deprivation Inequality Gap](#11--deprivation-inequality-gap) | Emergency Ratio 1.60 · Bed Day Gap 1.92M |
-| 12 | [Ethnicity Breakdown](#12--ethnicity-breakdown) | FCE & emergency by broad ethnic group |
-| 13 | [Ethnicity Data Quality](#13--ethnicity-data-quality) | 13.0% missing — CORE20PLUS5 compliance |
-| 14 | [Age Band Distribution](#14--age-band-distribution) | 75–79 = single largest age cohort |
-| 15 | [Gender Equity Analysis](#15--gender-equity-analysis) | 54.8% female — concentrated in maternity & 75+ |
-| 16 | [ICD-10 Diagnosis Chapter Ranking](#16--icd-10-diagnosis-chapter-ranking) | Cancer + Digestive = 27.3% of all FAEs |
-| 17 | [No Procedure FCEs](#17--no-procedure-fces) | 9.02M medical admissions — invisible burden |
-| 18 | [Top OPCS-4 Procedures](#18--top-opcs-4-procedures) | High-volume procedures by day case rate |
-| 19 | [Procedure Chapter Summary](#19--procedure-chapter-summary) | Surgical workload by OPCS chapter |
-| 20 | [Specialty Demand Analysis](#20--specialty-demand-analysis) | Gen Med: 3.27M FCEs, 1.73M emergencies |
-| 21 | [Provider Benchmarking Scorecard](#21--provider-benchmarking-scorecard) | 590 providers — quadrant classification |
-| 22 | [Advanced Composite KPIs](#22--advanced-composite-kpis) | All 6 Power BI Folder 07 metrics |
-| 23 | [Deprivation FCE Uplift %](#23--deprivation-fce-uplift) | 27.8% more FCEs most vs least deprived |
-| 24 | [LOS Distribution Analysis](#24--los-distribution-analysis) | Mean 4.69d vs Median 1d — extreme skew |
-| 25 | [Day Case Opportunity Analysis](#25--day-case-opportunity-analysis) | Gap to 80% target = 22M bed days |
-| 26 | [Mental Health Under-Representation](#26--mental-health-under-representation) | 0.7% of FAEs — structural data gap |
-| 27 | [Elderly Population Demand](#27--elderly-population-demand) | 27.5% of FCEs from 75+ patients |
-| 28 | [Year-on-Year Trend Framework](#28--year-on-year-trend-framework) | Multi-year comparison scaffold |
-| 29 | [Data Quality Report](#29--data-quality-report) | Suppression rates — all 5 tables |
-| 30 | [Executive Summary Procedure](#30--executive-summary-stored-procedure) | Single SP — all board KPIs in one call |
+| 0 | [Tables and Load](#0--tables-and-load) | Create tables, BULK INSERT the CSVs |
+| 1 | [Schema & Staging Views](#1--schema--staging-views) | Suppression handled once, in the views |
+| 2 | [National Headline KPIs](#2--national-headline-kpis) | 22,555,615 FCEs · day case rate 38.4% |
+| 3 | [Admission Type Breakdown](#3--admission-type-breakdown) | Waiting list to planned ratio 2.78 |
+| 4 | [Emergency & Urgent Care](#4--emergency--urgent-care) | Emergency rate 35.8% · 6.61M emergency FAEs |
+| 5 | [Elective Waiting Times](#5--elective-waiting-times) | Mean 83.6 days vs median 34 days (2.46×) |
+| 6 | [Wait Band Distribution](#6--wait-band-distribution) | 72,587 admissions after waits of 18m+ |
+| 7 | [Regional Benchmarking](#7--regional-benchmarking) | South West mean wait 125.8 days vs London 66.3 |
+| 8 | [18m+ Waits by Region](#8--18m-waits-by-region) | South West = 43.3% of England's 18m+ waits |
+| 9 | [18m+ What-if Scenario](#9--18m-what-if-scenario) | Same calculation as the model's what-if slider |
+| 10 | [IMD Deprivation Gradient](#10--imd-deprivation-gradient) | Emergency rate 42.0% most deprived vs 32.6% least |
+| 11 | [Deprivation Inequality Gap](#11--deprivation-inequality-gap) | Emergency ratio 1.60 · bed day gap 1.92M |
+| 12 | [Ethnicity Breakdown](#12--ethnicity-breakdown) | FCEs and emergency rate by broad group |
+| 13 | [Ethnicity Data Quality](#13--ethnicity-data-quality) | 13.0% not stated or not known |
+| 14 | [Age Band Distribution](#14--age-band-distribution) | 75–79 is the largest single age band |
+| 15 | [Gender Analysis](#15--gender-analysis) | 54.8% female (of known gender) |
+| 16 | [ICD-10 Diagnosis Chapter Ranking](#16--icd-10-diagnosis-chapter-ranking) | Neoplasms + digestive = 27.2% of FAEs |
+| 17 | [No Procedure FCEs](#17--no-procedure-fces) | 9.02M FCEs (40.0%) with no procedure |
+| 18 | [Top OPCS-4 Procedures](#18--top-opcs-4-procedures) | Highest-volume 4-character procedures |
+| 19 | [Procedure Chapter Summary](#19--procedure-chapter-summary) | Chapter X (miscellaneous) is the largest |
+| 20 | [Specialty Demand Analysis](#20--specialty-demand-analysis) | General medicine: 3.27M FCEs, 1.73M emergencies |
+| 21 | [Provider Benchmarking Scorecard](#21--provider-benchmarking-scorecard) | 573 providers with a published FCE count |
+| 22 | [Composite KPIs](#22--composite-kpis) | Ratios in one query |
+| 23 | [Deprivation FCE Uplift](#23--deprivation-fce-uplift) | 27.8% more FCEs, most vs least deprived |
+| 24 | [Length of Stay Analysis](#24--length-of-stay-analysis) | Mean 4.69 days vs median 1 day |
+| 25 | [Day Case Sensitivity](#25--day-case-sensitivity) | Bed days released per extra point of day cases |
+| 26 | [Mental Health in HES APC](#26--mental-health-in-hes-apc) | 0.73% of FAEs (most activity is in MHSDS) |
+| 27 | [Patients Aged 75+](#27--patients-aged-75) | 6,211,987 FCEs (27.5%) |
+| 28 | [Year-on-Year Trend Framework](#28--year-on-year-trend-framework) | Ready for more years of data |
+| 29 | [Data Quality Report](#29--data-quality-report) | Suppression rates for the four tables |
+| 30 | [Executive Summary Procedure](#30--executive-summary-stored-procedure) | One stored procedure, four result sets |
+
+---
+
+## 0 — Tables and Load
+
+```sql
+/* ============================================================================
+   BLOCK 0 — CREATE THE RAW TABLES AND LOAD THE CSV FILES
+   ============================================================================
+   Purpose  : Creates the four raw tables with the same columns as the CSVs.
+              Value columns are NVARCHAR because they contain '*' (suppressed).
+              Run once. Change C:\HES\ to the folder that holds the CSVs.
+              FORMAT = 'CSV' needs SQL Server 2017 or later; it handles the
+              quoted organisation names that contain commas.
+   ============================================================================ */
+
+CREATE TABLE dbo.HES_Planning (
+    UID               INT            NOT NULL,
+    ORG_LEVEL         NVARCHAR(20)   NOT NULL,   -- ENGLAND, REGION, PROVIDER
+    REPORTING_PERIOD  INT            NOT NULL,   -- 2425 = FY 2024/25
+    ORG_CODE          NVARCHAR(10)   NOT NULL,
+    ORG_DESCRIPTION   NVARCHAR(200)  NOT NULL,
+    MEASURE_TYPE      NVARCHAR(100)  NOT NULL,
+    MEASURE           NVARCHAR(100)  NOT NULL,
+    MEASURE_VALUE     NVARCHAR(50)   NULL,       -- '*' = suppressed
+    Table_Order       INT            NULL,
+    Level_Order       INT            NULL
+);
+
+CREATE TABLE dbo.HES_Other (
+    UID               INT            NOT NULL,
+    Code              NVARCHAR(100)  NOT NULL,
+    Category          NVARCHAR(50)   NOT NULL,   -- CAUSE_3, ETHNICITY, IMD_Decile, MAINSPEF, TRETSPEF
+    Measure           NVARCHAR(100)  NOT NULL,
+    Measure_Value     NVARCHAR(50)   NULL
+);
+
+CREATE TABLE dbo.HES_Procedures (
+    UID               INT            NOT NULL,
+    Code              NVARCHAR(20)   NOT NULL,   -- OPCS-4 code; '-' = no procedure
+    Category          NVARCHAR(50)   NOT NULL,   -- OPERTN_3_01, OPERTN_4_01
+    Measure           NVARCHAR(100)  NOT NULL,
+    [Measure Value]   NVARCHAR(50)   NULL
+);
+
+CREATE TABLE dbo.HES_Diagnoses (
+    UID               INT            NOT NULL,
+    Code              NVARCHAR(20)   NOT NULL,   -- ICD-10 code
+    Category          NVARCHAR(50)   NOT NULL,   -- DIAG_3_01, DIAG_4_01
+    Attribute         NVARCHAR(100)  NOT NULL,
+    [Value]           NVARCHAR(50)   NULL
+);
+GO
+
+BULK INSERT dbo.HES_Planning   FROM 'C:\HES\hosp-epis-stat-admi-pla-2024-25.csv'
+    WITH (FORMAT = 'CSV', FIRSTROW = 2, FIELDQUOTE = '"', ROWTERMINATOR = '0x0a', TABLOCK);
+BULK INSERT dbo.HES_Other      FROM 'C:\HES\hosp-epis-stat-admi-oth-2024-25.csv'
+    WITH (FORMAT = 'CSV', FIRSTROW = 2, FIELDQUOTE = '"', ROWTERMINATOR = '0x0a', TABLOCK);
+BULK INSERT dbo.HES_Procedures FROM 'C:\HES\hosp-epis-stat-admi-proc-2024-25.csv'
+    WITH (FORMAT = 'CSV', FIRSTROW = 2, FIELDQUOTE = '"', ROWTERMINATOR = '0x0a', TABLOCK);
+BULK INSERT dbo.HES_Diagnoses  FROM 'C:\HES\hosp-epis-stat-admi-diag-2024-25.csv'
+    WITH (FORMAT = 'CSV', FIRSTROW = 2, FIELDQUOTE = '"', ROWTERMINATOR = '0x0a', TABLOCK);
+GO
+-- Expected row counts: Planning 66,323 · Other 27,969 · Procedures 369,250 · Diagnoses 508,002
+```
 
 ---
 
@@ -64,9 +142,8 @@
 /* ============================================================================
    BLOCK 1.1 — CREATE HES SCHEMA
    ============================================================================
-   Purpose : Creates a dedicated 'HES' schema to isolate NHS data from other
-             warehouse tables. All views and procedures are created within it.
-   Run once on initial setup.
+   Purpose : Creates a 'HES' schema for the views and the stored procedure,
+             kept apart from the raw dbo tables. Run once.
    ============================================================================ */
 
 IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = 'HES')
@@ -75,18 +152,18 @@ GO
 
 
 /* ============================================================================
-   BLOCK 1.2 — HES.vw_Planning  (replaces all RAW pla table references)
+   BLOCK 1.2 — HES.vw_Planning
    ============================================================================
-   Purpose  : Safely resolves the NHS statistical suppression issue.
-              NHS Digital suppresses small patient counts with '*' to protect
-              anonymity. This view converts MEASURE_VALUE text to DECIMAL,
-              returning NULL for suppressed cells — matching DAX BLANK() behaviour.
-              Also derives NHS Financial Year label and ORG_LEVEL boolean flags.
+   Purpose  : Converts MEASURE_VALUE to DECIMAL once. Suppressed '*' cells
+              become NULL, so SUM and MAX skip them (like BLANK in DAX).
+              Adds the financial year label and organisation level flags.
+              IS_REGION covers the seven NHS England commissioning regions
+              only; Wales (Q99) is published at region level but is not an
+              English region, so it gets its own flag. The Power BI report
+              excludes Wales from regional comparisons in the same way.
 
-   Insight  : After applying this view, all SUM/AVG aggregations automatically
-              exclude suppressed values — no manual CASE WHEN '*' needed.
-
-   DAX equivalent : Measure Value Numeric (calculated column) + Power Query fix
+   DAX equivalent : the _Org Level / _Org Value helper measures, which stop
+                    England, region and provider rows being added together.
    ============================================================================ */
 
 CREATE OR ALTER VIEW HES.vw_Planning AS
@@ -100,38 +177,31 @@ SELECT
     MEASURE,
     MEASURE_VALUE                                        AS MEASURE_VALUE_RAW,
 
-    -- Safe numeric cast — '*' suppressed values and non-numeric strings → NULL
+    -- Safe numeric cast: '*' and any other non-numeric text become NULL
     TRY_CAST(MEASURE_VALUE AS DECIMAL(18,4))             AS MEASURE_VALUE_NUM,
 
-    -- NHS Financial Year label: 2425 → '2024/25', 2324 → '2023/24'
+    -- Financial year label: 2425 -> '2024/25'
     CONCAT(
         '20', LEFT(CAST(REPORTING_PERIOD AS VARCHAR(4)), 2),
         '/', RIGHT(CAST(REPORTING_PERIOD AS VARCHAR(4)), 2)
     )                                                    AS NHS_FINANCIAL_YEAR,
 
-    -- ORG_LEVEL boolean flags — prevents repeated CASE WHEN in every query
-    CASE WHEN ORG_LEVEL = 'ENGLAND'  THEN 1 ELSE 0 END  AS IS_ENGLAND,
-    CASE WHEN ORG_LEVEL = 'REGION'   THEN 1 ELSE 0 END  AS IS_REGION,
-    CASE WHEN ORG_LEVEL = 'PROVIDER' THEN 1 ELSE 0 END  AS IS_PROVIDER,
+    -- Organisation level flags
+    CASE WHEN ORG_LEVEL = 'ENGLAND'                      THEN 1 ELSE 0 END AS IS_ENGLAND,
+    CASE WHEN ORG_LEVEL = 'REGION' AND ORG_CODE <> 'Q99' THEN 1 ELSE 0 END AS IS_REGION,
+    CASE WHEN ORG_LEVEL = 'REGION' AND ORG_CODE =  'Q99' THEN 1 ELSE 0 END AS IS_WALES,
+    CASE WHEN ORG_LEVEL = 'PROVIDER'                     THEN 1 ELSE 0 END AS IS_PROVIDER,
 
-    -- Measure category grouping — mirrors pla[Measure Category] calc column
-    CASE
-        WHEN MEASURE IN ('FCE_SUM','FAE_SUM','FCE_DAY','FCE_ORDINARY','FCE_BED_DAYS')
-            THEN 'Activity Volume'
-        WHEN MEASURE IN ('FAE_EMERGENCY_SUM','FAE_WAITLIST_SUM','FAE_PLANNED_SUM','FAE_OTHER_SUM')
-            THEN 'Admission Type'
-        WHEN MEASURE IN ('FCE_MALE_SUM','FCE_FEMALE_SUM','FCE_UNKNOWN_GENDER_SUM')
-            THEN 'Gender'
-        WHEN MEASURE IN ('ELECDUR_CALC_Mean','ELECDUR_CALC_Median',
-                          'SPELDUR_CALC_Mean','SPELDUR_CALC_Median')
-            THEN 'Wait & LOS Metrics'
-        WHEN MEASURE LIKE 'Age_%'
-            THEN 'Age Band'
-        WHEN MEASURE LIKE 'MONTHS%' OR MEASURE = 'UNDER_1MONTH_Sum'
-            THEN 'Wait Band'
-        WHEN MEASURE LIKE 'SES_%'
-            THEN 'SES Duration'
-        ELSE 'Diagnosis / Procedure'
+    -- Measure category, from the publication's own MEASURE_TYPE column
+    CASE MEASURE_TYPE
+        WHEN 'Summary'                        THEN 'Activity and admission method'
+        WHEN 'Time Waited LOS'                THEN 'Waits and length of stay'
+        WHEN 'FCE patient age'                THEN 'Age band'
+        WHEN 'FAE primary diagnosis chapter'  THEN 'Diagnosis chapter'
+        WHEN 'FCE procedure'                  THEN 'Procedure group'
+        WHEN 'FCE main specialty consultant'  THEN 'Main specialty'
+        WHEN 'FAE first external cause code'  THEN 'External cause'
+        ELSE MEASURE_TYPE
     END                                                  AS MEASURE_CATEGORY
 
 FROM dbo.HES_Planning;
@@ -139,15 +209,15 @@ GO
 
 
 /* ============================================================================
-   BLOCK 1.3 — HES.vw_Other  (adds IMD sort order + ethnicity grouping)
+   BLOCK 1.3 — HES.vw_Other  (numeric value, IMD sort order, ethnic group)
    ============================================================================
-   Purpose  : Adds IMD_SORT_ORDER and ETHNIC_GROUP_BROAD as computed columns,
-              replicating the two calculated columns created in Power BI.
-              IMD_SORT_ORDER ensures charts display deciles in correct clinical
-              order (Most Deprived = 1) rather than alphabetical order.
+   Purpose  : Adds Measure_Value_Num (TRY_CAST), IMD_SORT_ORDER and
+              ETHNIC_GROUP_BROAD. The Power BI model holds the same
+              attributes in the dim_imd_decile and dim_ethnicity tables.
 
-   Insight  : Without IMD sort order, deprivation charts display nonsensically —
-              'Most deprived 10%' appears after 'More deprived 10-20%' etc.
+   Why sort order matters: without it, deciles sort alphabetically
+              ('Least deprived 10%' first, 'Most deprived 10%' last, with the
+              'More deprived' bands in between).
    ============================================================================ */
 
 CREATE OR ALTER VIEW HES.vw_Other AS
@@ -156,10 +226,10 @@ SELECT
     Code,
     Category,
     Measure,
-    Measure_Value,
+    Measure_Value                                        AS Measure_Value_Raw,
+    TRY_CAST(Measure_Value AS DECIMAL(18,4))             AS Measure_Value_Num,
 
-    -- IMD Decile sort order: 1 = Most Deprived, 10 = Least Deprived
-    -- Power BI equivalent: oth[IMD Sort Order] calculated column
+    -- IMD decile sort order: 1 = most deprived, 10 = least deprived
     CASE Code
         WHEN 'Most deprived 10%'    THEN 1
         WHEN 'More deprived 10-20%' THEN 2
@@ -174,8 +244,7 @@ SELECT
         ELSE 99
     END                                                  AS IMD_SORT_ORDER,
 
-    -- Broad ONS ethnicity group (7 categories)
-    -- Power BI equivalent: oth[Ethnic Group Broad] calculated column
+    -- Broad ethnic group (ONS 2001 categories as published in HES)
     CASE
         WHEN Code IN ('British (White)','Irish (White)',
                       'Any other White background')               THEN 'White'
@@ -196,8 +265,7 @@ SELECT
         ELSE 'N/A'
     END                                                  AS ETHNIC_GROUP_BROAD,
 
-    -- Ethnic minority flag: non-White, known ethnicity
-    -- Power BI equivalent: oth[Is Ethnic Minority] calculated column
+    -- Ethnic minority flag: known ethnicity outside the White groups
     CASE
         WHEN Category = 'ETHNICITY'
          AND Code NOT IN ('British (White)','Irish (White)',
@@ -207,6 +275,30 @@ SELECT
     END                                                  AS IS_ETHNIC_MINORITY
 
 FROM dbo.HES_Other;
+GO
+
+
+/* ============================================================================
+   BLOCK 1.4 — HES.vw_Procedures and HES.vw_Diagnoses
+   ============================================================================
+   Purpose  : Numeric value columns for the procedure and diagnosis tables
+              (143 and 433 suppressed cells respectively).
+   ============================================================================ */
+
+CREATE OR ALTER VIEW HES.vw_Procedures AS
+SELECT
+    UID, Code, Category, Measure,
+    [Measure Value]                                      AS Measure_Value_Raw,
+    TRY_CAST([Measure Value] AS DECIMAL(18,4))           AS Measure_Value_Num
+FROM dbo.HES_Procedures;
+GO
+
+CREATE OR ALTER VIEW HES.vw_Diagnoses AS
+SELECT
+    UID, Code, Category, Attribute AS Measure,
+    [Value]                                              AS Measure_Value_Raw,
+    TRY_CAST([Value] AS DECIMAL(18,4))                   AS Measure_Value_Num
+FROM dbo.HES_Diagnoses;
 GO
 ```
 
@@ -218,65 +310,63 @@ GO
 /* ============================================================================
    BLOCK 2 — NATIONAL HEADLINE KPIs (England level)
    ============================================================================
-   Purpose  : Replicates all 8 measures from Power BI Folder 01 Core Activity.
-              Returns a single row with all England-level national totals for
-              FY 2024/25. Used to populate executive dashboard KPI cards.
+   Purpose  : One row of England totals for FY 2024/25, for KPI cards.
 
-   Insight  : Day Case Rate = 38.4% vs NHS target of 80%+. This 41.6 percentage
-              point gap is the single largest efficiency opportunity in the NHS.
-              Closing half the gap would release ~22 million bed days annually.
+   Insight  : Day case rate is 38.4% of all FCEs. This includes emergencies,
+              so it reflects case mix. Do not compare it with procedure-level
+              day surgery targets (such as 80% to 85% for specific operations).
 
-   Power BI measures : Total FCEs, Total FAEs, Total Bed Days, Day Case FCEs,
-                       Ordinary Admissions, Day Case Rate %, Bed Days per FCE,
-                       FCEs per Bed Day, Provider Count
+   Power BI measures : Total FCEs, Total FAEs, FCEs per FAE, Total Bed Days,
+                       Day Case FCEs, Ordinary FCEs, Day Case Rate %,
+                       Bed Days per FCE, Provider Count
    ============================================================================ */
 
 SELECT
-    -- Primary volume metrics
     SUM(CASE WHEN MEASURE = 'FCE_SUM'      THEN MEASURE_VALUE_NUM ELSE 0 END)
-        AS Total_FCEs,                    -- England FY2024/25: 22,555,615
+        AS Total_FCEs,                    -- 22,555,615
 
     SUM(CASE WHEN MEASURE = 'FAE_SUM'      THEN MEASURE_VALUE_NUM ELSE 0 END)
-        AS Total_FAEs,                    -- England: 18,468,856
+        AS Total_FAEs,                    -- 18,468,856
 
-    -- FCE:FAE ratio: values >1 mean patients have multiple episodes per stay
+    -- FCEs per FAE: above 1 because one admission can have several episodes
     ROUND(
         SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END) /
         NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    2) AS FCE_to_FAE_Ratio,               -- England: 1.22
+    2) AS FCEs_per_FAE,                   -- 1.22
 
-    -- Bed day totals
     SUM(CASE WHEN MEASURE = 'FCE_BED_DAYS' THEN MEASURE_VALUE_NUM ELSE 0 END)
-        AS Total_Bed_Days,                -- England: 48,360,197
+        AS Total_Bed_Days,                -- 48,360,197
 
-    -- Day case vs overnight split
     SUM(CASE WHEN MEASURE = 'FCE_DAY'      THEN MEASURE_VALUE_NUM ELSE 0 END)
-        AS Day_Case_FCEs,                 -- England: 8,661,338
+        AS Day_Case_FCEs,                 -- 8,661,338
 
     SUM(CASE WHEN MEASURE = 'FCE_ORDINARY' THEN MEASURE_VALUE_NUM ELSE 0 END)
-        AS Ordinary_Admissions,           -- England: 13,894,277
+        AS Ordinary_FCEs,                 -- 13,894,277
 
-    -- Day Case Rate % — primary efficiency KPI. NHS target: 80%+
     ROUND(
         SUM(CASE WHEN MEASURE = 'FCE_DAY' THEN MEASURE_VALUE_NUM ELSE 0 END) * 100.0 /
         NULLIF(SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    1) AS Day_Case_Rate_Pct,              -- England: 38.4%  ⚠ Well below target
+    1) AS Day_Case_Rate_Pct,              -- 38.4
 
-    -- Bed Days per FCE — efficiency indicator; lower = more efficient throughput
     ROUND(
         SUM(CASE WHEN MEASURE = 'FCE_BED_DAYS' THEN MEASURE_VALUE_NUM ELSE 0 END) /
         NULLIF(SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    2) AS Bed_Days_per_FCE,               -- England: 2.14
+    2) AS Bed_Days_per_FCE,               -- 2.14
 
-    -- FCEs per Bed Day — inverse of above; higher = better throughput
     ROUND(
         SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END) /
         NULLIF(SUM(CASE WHEN MEASURE = 'FCE_BED_DAYS' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    3) AS FCEs_per_Bed_Day,               -- England: 0.47
+    3) AS FCEs_per_Bed_Day,               -- 0.466
 
-    -- Provider count: 590 distinct NHS organisations
-    COUNT(DISTINCT CASE WHEN IS_PROVIDER = 1 THEN ORG_CODE END)
-        AS Provider_Count
+    -- Providers with a published (not suppressed) FCE count. Provider rows are
+    -- not in the England row set, so this needs its own subquery.
+    (SELECT COUNT(DISTINCT ORG_CODE)
+       FROM HES.vw_Planning
+      WHERE IS_PROVIDER = 1
+        AND MEASURE = 'FCE_SUM'
+        AND MEASURE_VALUE_NUM IS NOT NULL
+        AND REPORTING_PERIOD = 2425)
+        AS Provider_Count                 -- 573
 
 FROM HES.vw_Planning
 WHERE IS_ENGLAND = 1
@@ -291,22 +381,23 @@ WHERE IS_ENGLAND = 1
 /* ============================================================================
    BLOCK 3 — ADMISSION TYPE BREAKDOWN
    ============================================================================
-   Purpose  : Splits total FAEs into the four admission pathways and derives
-              the Elective Demand Ratio — one of the six Advanced KPIs.
+   Purpose  : Splits FAEs into the four admission methods and gives the
+              waiting list to planned admission ratio.
 
-   Insight  : Elective Demand Ratio = 2.78 means for every one booked elective
-              admission, 2.78 patients are admitted from the waiting list. The
-              system is operating on reactive throughput, not planned delivery.
-              Planned admissions capacity needs to grow by 178% to match demand.
+   Insight  : 2.78 waiting list admissions for every planned admission.
+              Planned admissions are a separate admission method (for example
+              a booked repeat procedure), not spare capacity, so the ratio
+              describes the mix of elective work. It does not measure demand
+              against capacity.
 
-   Power BI measures : Emergency Admissions, Emergency Rate %, Waiting List
-                       Admissions, Planned Admissions, Elective Demand Ratio
+   Power BI measures : Emergency Admissions, Waiting List Admissions,
+                       Planned Admissions, Other Admissions, Emergency Rate %,
+                       Waiting List to Planned Admission Ratio
    ============================================================================ */
 
 SELECT
-    -- Absolute volumes by pathway
     SUM(CASE WHEN MEASURE = 'FAE_SUM'           THEN MEASURE_VALUE_NUM ELSE 0 END)
-        AS Total_FAEs,
+        AS Total_FAEs,                   -- 18,468,856
 
     SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END)
         AS Emergency_FAEs,               -- 6,614,976
@@ -320,26 +411,26 @@ SELECT
     SUM(CASE WHEN MEASURE = 'FAE_OTHER_SUM'     THEN MEASURE_VALUE_NUM ELSE 0 END)
         AS Other_FAEs,                   -- 1,893,270
 
-    -- Percentage of each pathway
     ROUND(SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END)
           * 100.0 / NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    1) AS Emergency_Pct,                 -- 35.8%
+    1) AS Emergency_Pct,                 -- 35.8
 
     ROUND(SUM(CASE WHEN MEASURE = 'FAE_WAITLIST_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END)
           * 100.0 / NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    1) AS WaitingList_Pct,               -- 39.6%
+    1) AS WaitingList_Pct,               -- 39.6
 
     ROUND(SUM(CASE WHEN MEASURE = 'FAE_PLANNED_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END)
           * 100.0 / NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    1) AS Planned_Pct,                   -- 14.3%
+    1) AS Planned_Pct,                   -- 14.3
 
-    -- Elective Demand Ratio: WL admissions ÷ Planned admissions
-    -- Values >1 confirm waiting list pressure exceeds planned capacity
-    -- Target: approach 1.0 (balance). Current: 2.78 = structural undercapacity
+    ROUND(SUM(CASE WHEN MEASURE = 'FAE_OTHER_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END)
+          * 100.0 / NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
+    1) AS Other_Pct,                     -- 10.3
+
     ROUND(
         SUM(CASE WHEN MEASURE = 'FAE_WAITLIST_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END) /
         NULLIF(SUM(CASE WHEN MEASURE = 'FAE_PLANNED_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    2) AS Elective_Demand_Ratio          -- England: 2.78
+    2) AS WaitingList_to_Planned_Ratio   -- 2.78
 
 FROM HES.vw_Planning
 WHERE IS_ENGLAND = 1
@@ -354,17 +445,16 @@ WHERE IS_ENGLAND = 1
 /* ============================================================================
    BLOCK 4 — EMERGENCY & URGENT CARE METRICS
    ============================================================================
-   Purpose  : Calculates emergency demand indicators at both England and
-              regional level. Includes the Emergency Admission Index (KPI 2
-              of the Advanced folder) and SES Emergency Spells.
+   Purpose  : Emergency indicators for England and for the seven regions.
 
-   Insight  : Emergency Index of 29.3 per 100 FCEs means nearly 1 in 3 episodes
-              result from unplanned admissions. Regions above 35 are under
-              sustained reactive pressure. High emergency regions with long waits
-              are in a self-reinforcing cycle — unmet elective need escalates.
+   Insight  : 35.8% of admissions are emergencies, or 29.3 per 100 FCEs.
+              Regional emergency rates range from 29.3% (London) to 38.3%
+              (Midlands). The RAG bands in the regional query are illustrative
+              local thresholds around the England rate, not national standards.
 
    Power BI measures : Emergency Admissions, Emergency Rate %,
-                       Emergency Admission Index, SES Emergency Spells
+                       Emergency Admissions per 100 FCEs,
+                       Zero Bed Day Emergency Spells
    ============================================================================ */
 
 -- England-level emergency summary
@@ -376,26 +466,26 @@ SELECT
         SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END)
         * 100.0 /
         NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    1) AS Emergency_Rate_Pct,            -- 35.8%
+    1) AS Emergency_Rate_Pct,            -- 35.8
 
-    -- Emergency Admission Index: emergencies per 100 FCEs
-    -- England: 29.3  |  Benchmark: >40 = high pressure, <20 = elective-focused
+    -- Emergency FAEs per 100 FCEs (no national threshold; for comparison only)
     ROUND(
         SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END)
         * 100.0 /
         NULLIF(SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    1) AS Emergency_Admission_Index,     -- 29.3
+    1) AS Emergency_per_100_FCEs,        -- 29.3
 
-    -- SES Emergency Spells — NHS Outcomes Framework proxy for emergency duration
+    -- Emergency spells with zero bed days that are not day cases
+    -- (for example same-day emergency care discharges)
     SUM(CASE WHEN MEASURE = 'SES_EMERGENCY_NDC_ZEPIDUR' THEN MEASURE_VALUE_NUM ELSE 0 END)
-        AS SES_Emergency_Spells          -- 2,430,157
+        AS Zero_Bed_Day_Emergency_Spells -- 2,430,157
 
 FROM HES.vw_Planning
 WHERE IS_ENGLAND = 1
   AND REPORTING_PERIOD = 2425;
 
 
--- Regional emergency rate comparison with RAG status
+-- Regional emergency rate comparison with an illustrative RAG flag
 SELECT
     ORG_DESCRIPTION                                                  AS Region,
     SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END)
@@ -409,24 +499,25 @@ SELECT
         NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
     1) AS Emergency_Rate_Pct,
 
-    -- RAG flag based on England 35.8% baseline
+    -- Illustrative bands around the England rate (35.8%)
     CASE
         WHEN SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END)
              * 100.0 /
-             NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0) > 40
-        THEN 'RED — High Emergency Pressure'
+             NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0) > 38
+        THEN 'RED: above 38%'
         WHEN SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END)
              * 100.0 /
-             NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0) > 35
-        THEN 'AMBER — Above National Average'
-        ELSE 'GREEN — Within Acceptable Range'
+             NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0) > 35.8
+        THEN 'AMBER: above England'
+        ELSE 'GREEN: at or below England'
     END AS Emergency_RAG
 
 FROM HES.vw_Planning
-WHERE IS_REGION = 1
+WHERE IS_REGION = 1                       -- seven NHS England regions, Wales excluded
   AND REPORTING_PERIOD = 2425
 GROUP BY ORG_DESCRIPTION
 ORDER BY Emergency_Rate_Pct DESC;
+-- Highest: Midlands 38.3% and South East 38.1% (RED) · lowest: London 29.3%
 ```
 
 ---
@@ -435,105 +526,116 @@ ORDER BY Emergency_Rate_Pct DESC;
 
 ```sql
 /* ============================================================================
-   BLOCK 5 — ELECTIVE WAITING TIME STATISTICS (National & Regional)
+   BLOCK 5 — ELECTIVE WAITING TIME STATISTICS (England and regions)
    ============================================================================
-   Purpose  : Calculates mean and median elective wait and LOS at both England
-              and regional level. The mean vs median comparison reveals the
-              statistical skew caused by extreme long-wait outliers.
+   Purpose  : Mean and median elective wait (decision to admit to admission)
+              and length of stay. The mean to median gap shows the skew from
+              a minority of very long waits.
 
-   Insight  : Mean = 83.6 days vs Median = 34 days (ratio 2.46×). Most patients
-              wait under 5 weeks but a long tail of complex cases inflates the
-              average. The South West outlier at 125.8 days is 90% above London.
+   Insight  : England mean 83.6 days vs median 34 days (2.46×). Half of
+              patients were admitted within about 5 weeks of the decision to
+              admit; a long tail raises the mean. South West mean 125.8 days
+              is 90% above London (66.3 days).
 
-   Power BI measures : Avg Elective Wait Days, Median Elective Wait Days,
-                       Avg LOS Days, Median LOS Days
+   Power BI measures : Mean Elective Wait (Days), Median Elective Wait (Days),
+                       Mean Length of Stay (Days)
+   Note : The published regional means are used as they are. The Power BI
+          measure computes the same England figure (83.58) as a weighted mean
+          across organisations.
    ============================================================================ */
 
--- England-level wait and LOS statistics
+-- England-level wait and length of stay
 SELECT
     MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Mean'   THEN MEASURE_VALUE_NUM END)
-        AS Mean_Elective_Wait_Days,      -- England: 83.6 days
+        AS Mean_Elective_Wait_Days,      -- 83.58
 
     MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Median' THEN MEASURE_VALUE_NUM END)
-        AS Median_Elective_Wait_Days,    -- England: 34 days
+        AS Median_Elective_Wait_Days,    -- 34
 
-    -- Skew ratio: >2 indicates strong right-skew from long-wait outliers
     ROUND(
         MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Mean'   THEN MEASURE_VALUE_NUM END) /
         NULLIF(MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Median' THEN MEASURE_VALUE_NUM END), 0),
-    2) AS Mean_To_Median_Skew_Ratio,     -- 2.46 — highly right-skewed
+    2) AS Mean_To_Median_Ratio,          -- 2.46
 
     MAX(CASE WHEN MEASURE = 'SPELDUR_CALC_Mean'   THEN MEASURE_VALUE_NUM END)
-        AS Mean_LOS_Days,                -- England: 4.69 days
+        AS Mean_LOS_Days,                -- 4.69
 
     MAX(CASE WHEN MEASURE = 'SPELDUR_CALC_Median' THEN MEASURE_VALUE_NUM END)
-        AS Median_LOS_Days               -- England: 1 day
+        AS Median_LOS_Days               -- 1
 
 FROM HES.vw_Planning
 WHERE IS_ENGLAND = 1
   AND REPORTING_PERIOD = 2425;
 
 
--- Regional wait time league table with variance from England mean
+-- Regional wait league table with variance from the England mean
+WITH England AS (
+    SELECT MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Mean' THEN MEASURE_VALUE_NUM END) AS Eng_Mean
+    FROM HES.vw_Planning
+    WHERE IS_ENGLAND = 1 AND REPORTING_PERIOD = 2425
+),
+Regions AS (
+    SELECT
+        ORG_DESCRIPTION                                                   AS Region,
+        MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Mean'   THEN MEASURE_VALUE_NUM END) AS Mean_Wait_Days,
+        MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Median' THEN MEASURE_VALUE_NUM END) AS Median_Wait_Days,
+        MAX(CASE WHEN MEASURE = 'SPELDUR_CALC_Mean'   THEN MEASURE_VALUE_NUM END) AS Mean_LOS_Days,
+        SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END)      AS Total_FCEs
+    FROM HES.vw_Planning
+    WHERE IS_REGION = 1
+      AND REPORTING_PERIOD = 2425
+    GROUP BY ORG_DESCRIPTION
+)
 SELECT
-    ORG_DESCRIPTION                                                   AS Region,
-    MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Mean'
-             THEN MEASURE_VALUE_NUM END)                              AS Mean_Wait_Days,
-    MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Median'
-             THEN MEASURE_VALUE_NUM END)                              AS Median_Wait_Days,
-    MAX(CASE WHEN MEASURE = 'SPELDUR_CALC_Mean'
-             THEN MEASURE_VALUE_NUM END)                              AS Mean_LOS_Days,
+    r.Region,
+    ROUND(r.Mean_Wait_Days, 1)                                    AS Mean_Wait_Days,
+    r.Median_Wait_Days,
+    ROUND(r.Mean_LOS_Days, 2)                                     AS Mean_LOS_Days,
+    ROUND(r.Mean_Wait_Days - e.Eng_Mean, 1)                       AS Days_Above_England_Mean,
+    ROUND((r.Mean_Wait_Days - e.Eng_Mean) * 100.0 / e.Eng_Mean, 1) AS Pct_Variance_From_England,
 
-    -- Variance from England mean (83.6 days): positive = worse than average
-    ROUND(MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Mean'
-                   THEN MEASURE_VALUE_NUM END) - 83.6, 1)            AS Days_Above_National_Mean,
-
-    -- % above or below national average
-    ROUND((MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Mean'
-                    THEN MEASURE_VALUE_NUM END) - 83.6) / 83.6 * 100, 1)
-                                                                      AS Pct_Variance_From_Mean,
-
-    -- RTT status: NHS 18-week standard = 126 calendar days maximum
+    -- Mean wait compared with 126 days (18 weeks). This is a comparison point
+    -- only: the RTT standard measures referral to treatment for the waiting
+    -- list, while these are completed waits from decision to admit.
     CASE
-        WHEN MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Mean' THEN MEASURE_VALUE_NUM END) > 126
-        THEN 'RTT BREACH'
-        WHEN MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Mean' THEN MEASURE_VALUE_NUM END) > 83.6
-        THEN 'ABOVE AVERAGE'
-        ELSE 'WITHIN TARGET'
-    END                                                               AS Performance_Status,
-
-    SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END)
-        AS Total_FCEs
-
-FROM HES.vw_Planning
-WHERE IS_REGION = 1
-  AND REPORTING_PERIOD = 2425
-GROUP BY ORG_DESCRIPTION
-ORDER BY Mean_Wait_Days DESC;
--- Expected output: South West (125.8d) at top, London (66.3d) at bottom
+        WHEN r.Mean_Wait_Days > 126        THEN 'Mean above 126 days'
+        WHEN r.Mean_Wait_Days > e.Eng_Mean THEN 'Above England mean'
+        ELSE 'At or below England mean'
+    END                                                           AS Wait_Status,
+    r.Total_FCEs
+FROM Regions r
+CROSS JOIN England e
+ORDER BY r.Mean_Wait_Days DESC;
+-- Expected: South West 125.8 at the top, London 66.3 at the bottom
 ```
 
 ---
 
-## 6 — Backlog Wait Band Distribution
+## 6 — Wait Band Distribution
 
 ```sql
 /* ============================================================================
-   BLOCK 6 — NATIONAL BACKLOG WAIT BAND DISTRIBUTION
+   BLOCK 6 — NATIONAL WAIT BAND DISTRIBUTION
    ============================================================================
-   Purpose  : Shows the full waiting time band spectrum and derives the
-              Backlog Severity Score — the key KPI for backlog monitoring.
+   Purpose  : The eight wait bands for England, the 6 month plus total, and
+              a weighted long-wait severity score.
 
-   Insight  : 72,587 patients waiting 18m+ (9.3% of the 6m+ backlog).
-              Backlog Severity Score = 0.151 — the most severe waits are not
-              yet dominant, meaning early intervention can prevent worsening.
-              The 18m+ cohort requires 3× the weight of 6-12m patients.
+   Insight  : 72,587 elective admissions came after a wait of 18 months or
+              more: 9.3% of the 779,609 admissions that waited 6 months or
+              more, and 1.2% of all 6,096,562 admissions with a recorded wait.
 
-   Power BI measures : All six Waiting X Months measures, Backlog 6 Months Plus,
-                       18 Month Plus % of Backlog, Backlog Severity Score
+   Severity score (SQL only; not a model measure):
+              (18m+ × 3 + 12-18m × 2 + 6-12m × 1) ÷ admissions with a recorded
+              wait. England = 0.181. Use it to compare regions or years; it has
+              no external benchmark.
+
+   Power BI measures : Waited Under 1 Month ... Waited 18 Months Plus,
+                       Long Waits 6 Months Plus,
+                       Waited 18 Months Plus % of Long Waits,
+                       Elective Admissions with Recorded Wait
    ============================================================================ */
 
-WITH BacklogBands AS (
+WITH WaitBands AS (
     SELECT
         SUM(CASE WHEN MEASURE = 'UNDER_1MONTH_Sum'   THEN MEASURE_VALUE_NUM ELSE 0 END) AS Under_1m,
         SUM(CASE WHEN MEASURE = 'MONTHS1_2_Sum'      THEN MEASURE_VALUE_NUM ELSE 0 END) AS M1_2,
@@ -548,33 +650,28 @@ WITH BacklogBands AS (
       AND REPORTING_PERIOD = 2425
 )
 SELECT
-    Under_1m                             AS Admitted_Under_1_Month,   -- 2,857,425
-    M1_2 + M2_3                          AS Admitted_1_to_3_Months,   -- ~1,730,742
-    M3_6                                 AS Admitted_3_to_6_Months,   -- 728,786
-    M6_9 + M9_12                         AS Admitted_6_to_12_Months,  -- ~528,533
-    M12_18                               AS Admitted_12_to_18_Months, -- 178,489
-    M18_Plus                             AS Admitted_18_Months_Plus,  -- 72,587
+    Under_1m                             AS Waited_Under_1_Month,     -- 2,857,425
+    M1_2 + M2_3                          AS Waited_1_to_3_Months,     -- 1,730,742
+    M3_6                                 AS Waited_3_to_6_Months,     -- 728,786
+    M6_9 + M9_12                         AS Waited_6_to_12_Months,    -- 528,533
+    M12_18                               AS Waited_12_to_18_Months,   -- 178,489
+    M18_Plus                             AS Waited_18_Months_Plus,    -- 72,587
 
-    -- 6m+ backlog: all patients beyond the NHS Referral To Treatment standard
-    M6_9 + M9_12 + M12_18 + M18_Plus    AS Backlog_6_Months_Plus,    -- 779,609
+    M6_9 + M9_12 + M12_18 + M18_Plus    AS Long_Waits_6_Months_Plus, -- 779,609
 
-    -- 18m+ as % of 6m+ backlog — severity concentration metric
     ROUND(M18_Plus * 100.0 /
           NULLIF(M6_9 + M9_12 + M12_18 + M18_Plus, 0), 1)
-                                         AS Pct_18m_Of_6m_Backlog,    -- 9.3%
+                                         AS Pct_18m_Of_6m_Plus,       -- 9.3
 
     Under_1m + M1_2 + M2_3 + M3_6 + M6_9 + M9_12 + M12_18 + M18_Plus
-                                         AS Total_Waiting_List,       -- ~6,116,162
+                                         AS Admissions_With_Recorded_Wait, -- 6,096,562
 
-    -- Backlog Severity Score: weighted index of wait severity
-    -- Formula: (18m+×3) + (12-18m×2) + (6-12m×1) ÷ total waiting list
-    -- England: 0.151  |  Higher = more severe long-wait concentration
     ROUND(
         ((M18_Plus * 3) + (M12_18 * 2) + ((M6_9 + M9_12) * 1)) * 1.0 /
         NULLIF(Under_1m + M1_2 + M2_3 + M3_6 + M6_9 + M9_12 + M12_18 + M18_Plus, 0),
-    3) AS Backlog_Severity_Score         -- England: 0.151
+    3) AS Long_Wait_Severity_Score       -- 0.181
 
-FROM BacklogBands;
+FROM WaitBands;
 ```
 
 ---
@@ -583,177 +680,166 @@ FROM BacklogBands;
 
 ```sql
 /* ============================================================================
-   BLOCK 7 — COMPREHENSIVE REGIONAL SCORECARD
+   BLOCK 7 — REGIONAL SCORECARD
    ============================================================================
-   Purpose  : Produces a multi-dimension scorecard for all 7 commissioning
-              regions, covering activity, emergency, wait times and backlog.
-              Used to populate the Regional Benchmarking report page.
+   Purpose  : One row per NHS England region: activity, day cases, emergency
+              pressure, waits and long waits. Wales is excluded.
 
-   Insight  : Midlands highest volume (4.46M FCEs) but South West worst
-              performance across wait time, 18m+ backlog and LOS simultaneously.
-              No single region excels across all dimensions — each has trade-offs.
+   Insight  : Midlands has the most activity (4.46M FCEs) and the highest
+              emergency rate (38.3%). South West has the longest mean wait
+              (125.8 days) and the most 18m+ waits (31,415). London has the
+              shortest mean wait (66.3 days), the lowest emergency rate (29.3%)
+              and the highest day case rate (40.5%).
 
-   Power BI report : Report 02 — Regional Benchmarking
+   Power BI page : Regional Benchmarking
    ============================================================================ */
 
+WITH England AS (
+    SELECT SUM(CASE WHEN MEASURE = 'MONTHS18_ABOVE_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END) AS Eng_18m
+    FROM HES.vw_Planning
+    WHERE IS_ENGLAND = 1 AND REPORTING_PERIOD = 2425
+)
 SELECT
-    ORG_DESCRIPTION                                                  AS Region,
-    ORG_CODE                                                         AS Region_Code,
+    p.ORG_DESCRIPTION                                                AS Region,
+    p.ORG_CODE                                                       AS Region_Code,
 
     -- Activity
-    SUM(CASE WHEN MEASURE = 'FCE_SUM'           THEN MEASURE_VALUE_NUM ELSE 0 END) AS Total_FCEs,
-    SUM(CASE WHEN MEASURE = 'FCE_BED_DAYS'      THEN MEASURE_VALUE_NUM ELSE 0 END) AS Total_Bed_Days,
+    SUM(CASE WHEN p.MEASURE = 'FCE_SUM'      THEN p.MEASURE_VALUE_NUM ELSE 0 END) AS Total_FCEs,
+    SUM(CASE WHEN p.MEASURE = 'FCE_BED_DAYS' THEN p.MEASURE_VALUE_NUM ELSE 0 END) AS Total_Bed_Days,
 
-    -- Efficiency
-    ROUND(SUM(CASE WHEN MEASURE = 'FCE_DAY' THEN MEASURE_VALUE_NUM ELSE 0 END) * 100.0 /
-          NULLIF(SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0), 1)
+    -- Day cases
+    ROUND(SUM(CASE WHEN p.MEASURE = 'FCE_DAY' THEN p.MEASURE_VALUE_NUM ELSE 0 END) * 100.0 /
+          NULLIF(SUM(CASE WHEN p.MEASURE = 'FCE_SUM' THEN p.MEASURE_VALUE_NUM ELSE 0 END), 0), 1)
         AS Day_Case_Rate_Pct,
 
     -- Emergency pressure
-    SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END) AS Emergency_FAEs,
-    ROUND(SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END) * 100.0 /
-          NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0), 1)
+    SUM(CASE WHEN p.MEASURE = 'FAE_EMERGENCY_SUM' THEN p.MEASURE_VALUE_NUM ELSE 0 END) AS Emergency_FAEs,
+    ROUND(SUM(CASE WHEN p.MEASURE = 'FAE_EMERGENCY_SUM' THEN p.MEASURE_VALUE_NUM ELSE 0 END) * 100.0 /
+          NULLIF(SUM(CASE WHEN p.MEASURE = 'FAE_SUM' THEN p.MEASURE_VALUE_NUM ELSE 0 END), 0), 1)
         AS Emergency_Rate_Pct,
 
-    -- Wait times
-    MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Mean'   THEN MEASURE_VALUE_NUM END) AS Mean_Wait_Days,
-    MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Median' THEN MEASURE_VALUE_NUM END) AS Median_Wait_Days,
+    -- Waits
+    ROUND(MAX(CASE WHEN p.MEASURE = 'ELECDUR_CALC_Mean' THEN p.MEASURE_VALUE_NUM END), 1) AS Mean_Wait_Days,
+    MAX(CASE WHEN p.MEASURE = 'ELECDUR_CALC_Median'     THEN p.MEASURE_VALUE_NUM END)     AS Median_Wait_Days,
 
-    -- Backlog
-    SUM(CASE WHEN MEASURE = 'MONTHS18_ABOVE_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END) AS Wait_18m_Plus,
-    SUM(CASE WHEN MEASURE IN ('MONTHS6_9_Sum','MONTHS9_12_Sum',
-                               'MONTHS12_18_Sum','MONTHS18_ABOVE_Sum')
-             THEN MEASURE_VALUE_NUM ELSE 0 END) AS Backlog_6m_Plus,
+    -- Long waits
+    SUM(CASE WHEN p.MEASURE = 'MONTHS18_ABOVE_Sum' THEN p.MEASURE_VALUE_NUM ELSE 0 END) AS Waited_18m_Plus,
+    SUM(CASE WHEN p.MEASURE IN ('MONTHS6_9_Sum','MONTHS9_12_Sum',
+                                'MONTHS12_18_Sum','MONTHS18_ABOVE_Sum')
+             THEN p.MEASURE_VALUE_NUM ELSE 0 END) AS Long_Waits_6m_Plus,
 
-    -- Share of national 18m+ backlog
-    ROUND(SUM(CASE WHEN MEASURE = 'MONTHS18_ABOVE_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END)
-          * 100.0 / 72587.0, 1) AS Pct_Of_National_18m_Backlog,
+    -- Share of England's 18m+ waits (denominator read from the England row)
+    ROUND(SUM(CASE WHEN p.MEASURE = 'MONTHS18_ABOVE_Sum' THEN p.MEASURE_VALUE_NUM ELSE 0 END)
+          * 100.0 / MAX(e.Eng_18m), 1) AS Pct_Of_England_18m_Waits,
 
-    -- Wait time rank: 1 = fastest, 7 = slowest
+    -- Wait rank: 1 = shortest mean wait
     RANK() OVER (
-        ORDER BY MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Mean' THEN MEASURE_VALUE_NUM END) ASC
-    ) AS Wait_Time_Rank_Best_1
+        ORDER BY MAX(CASE WHEN p.MEASURE = 'ELECDUR_CALC_Mean' THEN p.MEASURE_VALUE_NUM END) ASC
+    ) AS Wait_Rank_Shortest_1
 
-FROM HES.vw_Planning
-WHERE IS_REGION = 1
-  AND REPORTING_PERIOD = 2425
-GROUP BY ORG_DESCRIPTION, ORG_CODE
-ORDER BY Wait_18m_Plus DESC;
--- Expected top: South West (31,415), Midlands (9,160), North West (8,370)
+FROM HES.vw_Planning p
+CROSS JOIN England e
+WHERE p.IS_REGION = 1
+  AND p.REPORTING_PERIOD = 2425
+GROUP BY p.ORG_DESCRIPTION, p.ORG_CODE
+ORDER BY Waited_18m_Plus DESC;
+-- Top three by 18m+ waits: South West 31,415 · Midlands 9,160 · North West 8,370
 ```
 
 ---
 
-## 8 — 18m+ Backlog by Region
+## 8 — 18m+ Waits by Region
 
 ```sql
 /* ============================================================================
-   BLOCK 8 — 18-MONTH+ BACKLOG DEEP DIVE BY REGION
+   BLOCK 8 — 18 MONTH+ WAITS BY REGION
    ============================================================================
-   Purpose  : Focuses exclusively on the most critical backlog indicator —
-              patients waiting more than 18 months for elective care.
-              Identifies that this is a geographically concentrated crisis.
+   Purpose  : Compares each region's share of England's 18m+ waits with its
+              share of activity.
 
-   Insight  : South West = 31,415 patients = 43.3% of England's entire 72,587
-              18m+ backlog, despite only 10.6% of national FCE volume.
-              This is structural capacity failure in a single region, not a
-              national demand problem.
+   Insight  : South West had 31,415 of England's 72,587 admissions after an
+              18m+ wait (43.3%), with only 10.6% of FCEs. Its share of long
+              waits is 4.09 times its share of activity.
 
-   Power BI report : Report 04 — Elective Backlog Tracker
+   Power BI measures : Waited 18 Months Plus, Share of England 18m+ Waits
    ============================================================================ */
 
+WITH England AS (
+    SELECT
+        SUM(CASE WHEN MEASURE = 'FCE_SUM'            THEN MEASURE_VALUE_NUM ELSE 0 END) AS Eng_FCEs,
+        SUM(CASE WHEN MEASURE = 'MONTHS18_ABOVE_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END) AS Eng_18m
+    FROM HES.vw_Planning
+    WHERE IS_ENGLAND = 1 AND REPORTING_PERIOD = 2425
+),
+Regions AS (
+    SELECT
+        ORG_DESCRIPTION                                                            AS Region,
+        SUM(CASE WHEN MEASURE = 'FCE_SUM'            THEN MEASURE_VALUE_NUM ELSE 0 END) AS FCEs,
+        SUM(CASE WHEN MEASURE = 'MONTHS18_ABOVE_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END) AS W18,
+        SUM(CASE WHEN MEASURE = 'MONTHS12_18_Sum'    THEN MEASURE_VALUE_NUM ELSE 0 END) AS W12_18
+    FROM HES.vw_Planning
+    WHERE IS_REGION = 1 AND REPORTING_PERIOD = 2425
+    GROUP BY ORG_DESCRIPTION
+)
 SELECT
-    ORG_DESCRIPTION                                                   AS Region,
-    SUM(CASE WHEN MEASURE = 'FCE_SUM'
-             THEN MEASURE_VALUE_NUM ELSE 0 END)                       AS Total_FCEs,
+    r.Region,
+    r.FCEs                                               AS Total_FCEs,
+    ROUND(r.FCEs * 100.0 / e.Eng_FCEs, 1)                AS Pct_England_FCEs,
+    r.W18                                                AS Waited_18m_Plus,
+    r.W12_18                                             AS Waited_12_to_18m,
+    r.W18 + r.W12_18                                     AS Waited_12m_Plus,
+    ROUND(r.W18 * 100.0 / e.Eng_18m, 1)                  AS Pct_England_18m_Waits,
 
-    -- Region share of national FCEs (denominator: 22,555,615)
-    ROUND(SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END)
-          * 100.0 / 22555615.0, 1)                                    AS Pct_National_FCEs,
-
-    SUM(CASE WHEN MEASURE = 'MONTHS18_ABOVE_Sum'
-             THEN MEASURE_VALUE_NUM ELSE 0 END)                       AS Wait_18m_Plus,
-    SUM(CASE WHEN MEASURE = 'MONTHS12_18_Sum'
-             THEN MEASURE_VALUE_NUM ELSE 0 END)                       AS Wait_12_to_18m,
-
-    -- Combined critical long-wait cohort
-    SUM(CASE WHEN MEASURE IN ('MONTHS12_18_Sum','MONTHS18_ABOVE_Sum')
-             THEN MEASURE_VALUE_NUM ELSE 0 END)                       AS Critical_Long_Wait,
-
-    -- Region share of England's 18m+ total (72,587)
-    ROUND(SUM(CASE WHEN MEASURE = 'MONTHS18_ABOVE_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END)
-          * 100.0 / 72587.0, 1)                                       AS Pct_Of_National_18m_Backlog,
-
-    -- Backlog concentration: is 18m+ disproportionate relative to FCE share?
-    -- Values >1 mean the region carries more backlog than its activity share
-    ROUND(
-        (SUM(CASE WHEN MEASURE = 'MONTHS18_ABOVE_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END) * 100.0 / 72587.0)
-        /
-        NULLIF(SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END) * 100.0 / 22555615.0, 0),
-    2) AS Backlog_Concentration_Ratio    -- South West expected: ~4.0 (4× disproportionate)
-
-FROM HES.vw_Planning
-WHERE IS_REGION = 1
-  AND REPORTING_PERIOD = 2425
-GROUP BY ORG_DESCRIPTION
-ORDER BY Wait_18m_Plus DESC;
+    -- Above 1 = the region has a bigger share of 18m+ waits than of activity
+    ROUND((r.W18 * 1.0 / e.Eng_18m) / NULLIF(r.FCEs * 1.0 / e.Eng_FCEs, 0), 2)
+                                                         AS Long_Wait_Concentration_Ratio
+FROM Regions r
+CROSS JOIN England e
+ORDER BY r.W18 DESC;
+-- South West: 43.3% of 18m+ waits, 10.6% of FCEs, ratio 4.09
 ```
 
 ---
 
-## 9 — Backlog Scenario Modelling
+## 9 — 18m+ What-if Scenario
 
 ```sql
 /* ============================================================================
-   BLOCK 9 — BACKLOG CLEARANCE SCENARIO MODELLING (What-If)
+   BLOCK 9 — 18 MONTH+ WHAT-IF SCENARIO
    ============================================================================
-   Purpose  : Models how long it would take to clear the 18m+ backlog under
-              different capacity increase scenarios.
-              SQL equivalent of the Power BI What-If parameter approach.
+   Purpose  : The SQL version of the model's What-if slider: how many 18m+
+              waits there would be by region if they were cut by 0% to 50%.
 
-   Insight  : Even a 20% capacity increase dedicated entirely to 18m+ patients
-              would take over a year to clear. Targeted South West investment
-              is more effective than spreading national capacity increases.
+   Caveat   : Illustrative only. HES counts completed waits (patients who
+              were admitted), not the people still waiting, so this is not a
+              forecast of the waiting list or a clearance date. For the live
+              waiting list, use the RTT waiting times statistics.
 
-   Power BI report : Report 04 — Elective Backlog Tracker (What-If parameter)
+   Power BI measures : Scenario Reduction %, Waited 18 Months Plus (Scenario)
    ============================================================================ */
 
-DECLARE @Current_18m_Plus   INT = 72587;      -- England 18m+ total
-DECLARE @Current_Total_WL   INT = 6116162;    -- Total waiting list (all bands)
-DECLARE @Monthly_Throughput INT = 610000;     -- Approximate monthly WL admissions (7.32M ÷ 12)
-
+WITH Regions AS (
+    SELECT
+        ORG_DESCRIPTION AS Region,
+        SUM(CASE WHEN MEASURE = 'MONTHS18_ABOVE_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END) AS W18
+    FROM HES.vw_Planning
+    WHERE IS_REGION = 1 AND REPORTING_PERIOD = 2425
+    GROUP BY ORG_DESCRIPTION
+),
+Scenarios AS (
+    SELECT Reduction_Pct
+    FROM (VALUES (0), (10), (20), (30), (40), (50)) AS s(Reduction_Pct)
+)
 SELECT
-    Scenario,
-    Capacity_Increase_Pct,
-    Additional_Monthly_Capacity,
-
-    -- Months to clear 18m+ backlog at this additional capacity level
-    CEILING(
-        CAST(@Current_18m_Plus AS FLOAT) / NULLIF(Additional_Monthly_Capacity, 0)
-    ) AS Months_To_Clear_18m_Backlog,
-
-    -- Years equivalent
-    ROUND(
-        CAST(@Current_18m_Plus AS FLOAT) / NULLIF(Additional_Monthly_Capacity, 0) / 12, 1
-    ) AS Years_To_Clear,
-
-    -- Clearance date approximation
-    DATEADD(
-        MONTH,
-        CEILING(CAST(@Current_18m_Plus AS FLOAT) / NULLIF(Additional_Monthly_Capacity, 0)),
-        '2025-03-31'   -- Model date (end of FY 2024/25)
-    ) AS Estimated_Clearance_Date
-
-FROM (VALUES
-    ('5%  capacity increase',   5,  CAST(@Monthly_Throughput * 0.05 AS INT)),
-    ('10% capacity increase',  10,  CAST(@Monthly_Throughput * 0.10 AS INT)),
-    ('15% capacity increase',  15,  CAST(@Monthly_Throughput * 0.15 AS INT)),
-    ('20% capacity increase',  20,  CAST(@Monthly_Throughput * 0.20 AS INT)),
-    ('30% capacity increase',  30,  CAST(@Monthly_Throughput * 0.30 AS INT)),
-    ('50% capacity increase',  50,  CAST(@Monthly_Throughput * 0.50 AS INT)),
-    ('100% dedicated capacity',100, @Current_18m_Plus / 6)  -- Clear in 6 months
-) AS Scenarios(Scenario, Capacity_Increase_Pct, Additional_Monthly_Capacity)
-ORDER BY Capacity_Increase_Pct;
+    r.Region,
+    s.Reduction_Pct,
+    r.W18                                                AS Waited_18m_Plus,
+    ROUND(r.W18 * (1 - s.Reduction_Pct / 100.0), 0)      AS Waited_18m_Plus_Scenario,
+    ROUND(r.W18 * s.Reduction_Pct / 100.0, 0)            AS Fewer_18m_Waits
+FROM Regions r
+CROSS JOIN Scenarios s
+ORDER BY r.W18 DESC, s.Reduction_Pct;
+-- South West at a 20% reduction: 31,415 -> 25,132 (6,283 fewer)
 ```
 
 ---
@@ -762,53 +848,52 @@ ORDER BY Capacity_Increase_Pct;
 
 ```sql
 /* ============================================================================
-   BLOCK 10 — IMD DEPRIVATION GRADIENT — ALL 10 DECILES
+   BLOCK 10 — IMD DEPRIVATION GRADIENT, ALL 10 DECILES
    ============================================================================
-   Purpose  : Produces the full 10-decile deprivation analysis for the
-              Deprivation & Health Equity report page. Ordered by IMD_SORT_ORDER
-              (most deprived first) for correct clinical interpretation.
+   Purpose  : FCEs, emergency admissions and bed days for each IMD decile,
+              most deprived first.
 
-   Insight  : The gradient is monotonic — every decile step from least to most
-              deprived adds approximately 60,000 FCEs and 200,000 bed days.
-              This unbroken gradient confirms systematic health inequality,
-              not random variation. It is the equity gap in data form.
+   Insight  : The emergency rate falls at every step, from 42.0% in the most
+              deprived decile to 32.6% in the least deprived. FCEs fall at
+              almost every step, from 2.46M to 1.92M; the one exception is
+              'Less deprived 40-50%' (2.21M), slightly above 'More deprived
+              40-50%' (2.20M). These are crude counts, not age-standardised.
 
-   Power BI report : Report 03 — Deprivation & Health Equity
-   NHS framework   : CORE20PLUS5 — https://www.england.nhs.uk/core20plus5
+   Power BI measures : IMD FCEs, IMD FAEs, IMD Emergency Admissions,
+                       IMD Bed Days, IMD Emergency Rate %
+   NHS framework     : Core20PLUS5 — https://www.england.nhs.uk/about/equality/equality-hub/national-healthcare-inequalities-improvement-programme/core20plus5/
    ============================================================================ */
 
 SELECT
     Code                                                             AS IMD_Decile,
-    IMD_SORT_ORDER,                      -- 1 = Most Deprived, 10 = Least Deprived
+    IMD_SORT_ORDER,                      -- 1 = most deprived, 10 = least deprived
 
-    -- Activity volume
-    SUM(CASE WHEN Measure = 'FCE_SUM'           THEN Measure_Value ELSE 0 END) AS Total_FCEs,
-    SUM(CASE WHEN Measure = 'FAE_EMERGENCY_Sum' THEN Measure_Value ELSE 0 END) AS Emergency_FAEs,
-    SUM(CASE WHEN Measure = 'FCE_BED_DAYS'      THEN Measure_Value ELSE 0 END) AS Total_Bed_Days,
+    SUM(CASE WHEN Measure = 'FCE_SUM'           THEN Measure_Value_Num ELSE 0 END) AS Total_FCEs,
+    SUM(CASE WHEN Measure = 'FAE_SUM'           THEN Measure_Value_Num ELSE 0 END) AS Total_FAEs,
+    SUM(CASE WHEN Measure = 'FAE_EMERGENCY_Sum' THEN Measure_Value_Num ELSE 0 END) AS Emergency_FAEs,
+    SUM(CASE WHEN Measure = 'FCE_BED_DAYS'      THEN Measure_Value_Num ELSE 0 END) AS Total_Bed_Days,
 
-    -- Emergency rate per decile — most deprived: 33.9%, least deprived: ~27.1%
+    -- Emergency rate = emergency FAEs / all FAEs (same as the model)
     ROUND(
-        SUM(CASE WHEN Measure = 'FAE_EMERGENCY_Sum' THEN Measure_Value ELSE 0 END) * 100.0 /
-        NULLIF(SUM(CASE WHEN Measure = 'FCE_SUM' THEN Measure_Value ELSE 0 END), 0),
-    1) AS Emergency_Rate_Pct,
+        SUM(CASE WHEN Measure = 'FAE_EMERGENCY_Sum' THEN Measure_Value_Num ELSE 0 END) * 100.0 /
+        NULLIF(SUM(CASE WHEN Measure = 'FAE_SUM' THEN Measure_Value_Num ELSE 0 END), 0),
+    1) AS Emergency_Rate_Pct,            -- most deprived 42.0, least deprived 32.6
 
-    -- Bed days per FCE — higher in deprived areas means longer, more complex stays
     ROUND(
-        SUM(CASE WHEN Measure = 'FCE_BED_DAYS' THEN Measure_Value ELSE 0 END) /
-        NULLIF(SUM(CASE WHEN Measure = 'FCE_SUM' THEN Measure_Value ELSE 0 END), 0),
-    2) AS Bed_Days_per_FCE,
+        SUM(CASE WHEN Measure = 'FCE_BED_DAYS' THEN Measure_Value_Num ELSE 0 END) /
+        NULLIF(SUM(CASE WHEN Measure = 'FCE_SUM' THEN Measure_Value_Num ELSE 0 END), 0),
+    2) AS Bed_Days_per_FCE,              -- most deprived 2.24, least deprived 1.86
 
-    -- FCE volume as % of total across all deciles
     ROUND(
-        SUM(CASE WHEN Measure = 'FCE_SUM' THEN Measure_Value ELSE 0 END) * 100.0 /
-        SUM(SUM(CASE WHEN Measure = 'FCE_SUM' THEN Measure_Value ELSE 0 END)) OVER (),
+        SUM(CASE WHEN Measure = 'FCE_SUM' THEN Measure_Value_Num ELSE 0 END) * 100.0 /
+        SUM(SUM(CASE WHEN Measure = 'FCE_SUM' THEN Measure_Value_Num ELSE 0 END)) OVER (),
     1) AS Pct_Of_All_IMD_FCEs
 
 FROM HES.vw_Other
 WHERE Category = 'IMD_Decile'
-  AND IMD_SORT_ORDER < 99        -- Exclude rows that are not IMD decile rows
+  AND IMD_SORT_ORDER < 99
 GROUP BY Code, IMD_SORT_ORDER
-ORDER BY IMD_SORT_ORDER ASC;     -- Most deprived first
+ORDER BY IMD_SORT_ORDER ASC;
 ```
 
 ---
@@ -817,73 +902,54 @@ ORDER BY IMD_SORT_ORDER ASC;     -- Most deprived first
 
 ```sql
 /* ============================================================================
-   BLOCK 11 — DEPRIVATION INEQUALITY GAP MEASURES
+   BLOCK 11 — DEPRIVATION INEQUALITY GAP
    ============================================================================
-   Purpose  : Calculates the absolute and relative health inequality gap
-              between the most and least deprived deciles. These are the
-              headline equity metrics for board and NHS England reporting.
+   Purpose  : Absolute and relative gaps between the most and least deprived
+              deciles.
 
-   Insight  : Deprivation Emergency Ratio = 1.60 means the most deprived
-              experience a 60% higher emergency admission rate.
-              Bed Day Gap = 1.92M additional days — this IS the equity gap.
-              Every unit improvement in deprivation ratio = millions of bed days.
+   Insight  : The most deprived decile had 1.60 times as many emergency
+              admissions as the least deprived (832,523 vs 521,340), and
+              1,921,388 more bed days (+53.7%). Deciles have roughly equal
+              populations, so crude counts give a fair first comparison, but
+              they are not age-standardised.
 
    Power BI measures : Most Deprived FCEs, Least Deprived FCEs,
-                       Deprivation Emergency Gap, Deprivation Emergency Ratio,
-                       Deprivation Bed Day Gap, Most Deprived Emergency Rate %,
-                       Deprivation FCE Uplift %
+                       Deprivation FCE Uplift %, Deprivation Emergency Gap,
+                       Deprivation Emergency Ratio, Deprivation Bed Day Uplift %
    ============================================================================ */
 
 WITH DeprivationPoles AS (
     SELECT
-        -- Most deprived decile (IMD Decile 1)
-        SUM(CASE WHEN Code = 'Most deprived 10%' AND Measure = 'FCE_SUM'
-                 THEN Measure_Value ELSE 0 END)           AS Most_Dep_FCEs,
-        SUM(CASE WHEN Code = 'Most deprived 10%' AND Measure = 'FAE_EMERGENCY_Sum'
-                 THEN Measure_Value ELSE 0 END)           AS Most_Dep_Emergency,
-        SUM(CASE WHEN Code = 'Most deprived 10%' AND Measure = 'FCE_BED_DAYS'
-                 THEN Measure_Value ELSE 0 END)           AS Most_Dep_BedDays,
-        SUM(CASE WHEN Code = 'Most deprived 10%' AND Measure = 'FAE_SUM'
-                 THEN Measure_Value ELSE 0 END)           AS Most_Dep_FAEs,
-
-        -- Least deprived decile (IMD Decile 10)
-        SUM(CASE WHEN Code = 'Least deprived 10%' AND Measure = 'FCE_SUM'
-                 THEN Measure_Value ELSE 0 END)           AS Least_Dep_FCEs,
-        SUM(CASE WHEN Code = 'Least deprived 10%' AND Measure = 'FAE_EMERGENCY_Sum'
-                 THEN Measure_Value ELSE 0 END)           AS Least_Dep_Emergency,
-        SUM(CASE WHEN Code = 'Least deprived 10%' AND Measure = 'FCE_BED_DAYS'
-                 THEN Measure_Value ELSE 0 END)           AS Least_Dep_BedDays,
-        SUM(CASE WHEN Code = 'Least deprived 10%' AND Measure = 'FAE_SUM'
-                 THEN Measure_Value ELSE 0 END)           AS Least_Dep_FAEs
+        SUM(CASE WHEN Code = 'Most deprived 10%'  AND Measure = 'FCE_SUM'           THEN Measure_Value_Num ELSE 0 END) AS Most_Dep_FCEs,
+        SUM(CASE WHEN Code = 'Most deprived 10%'  AND Measure = 'FAE_SUM'           THEN Measure_Value_Num ELSE 0 END) AS Most_Dep_FAEs,
+        SUM(CASE WHEN Code = 'Most deprived 10%'  AND Measure = 'FAE_EMERGENCY_Sum' THEN Measure_Value_Num ELSE 0 END) AS Most_Dep_Emergency,
+        SUM(CASE WHEN Code = 'Most deprived 10%'  AND Measure = 'FCE_BED_DAYS'      THEN Measure_Value_Num ELSE 0 END) AS Most_Dep_BedDays,
+        SUM(CASE WHEN Code = 'Least deprived 10%' AND Measure = 'FCE_SUM'           THEN Measure_Value_Num ELSE 0 END) AS Least_Dep_FCEs,
+        SUM(CASE WHEN Code = 'Least deprived 10%' AND Measure = 'FAE_SUM'           THEN Measure_Value_Num ELSE 0 END) AS Least_Dep_FAEs,
+        SUM(CASE WHEN Code = 'Least deprived 10%' AND Measure = 'FAE_EMERGENCY_Sum' THEN Measure_Value_Num ELSE 0 END) AS Least_Dep_Emergency,
+        SUM(CASE WHEN Code = 'Least deprived 10%' AND Measure = 'FCE_BED_DAYS'      THEN Measure_Value_Num ELSE 0 END) AS Least_Dep_BedDays
     FROM HES.vw_Other
     WHERE Category = 'IMD_Decile'
 )
 SELECT
-    Most_Dep_FCEs,                       -- 2,457,589
-    Least_Dep_FCEs,                      -- 1,922,609
-
-    -- FCE absolute gap and uplift
-    Most_Dep_FCEs - Least_Dep_FCEs                                   AS FCE_Gap,
+    Most_Dep_FCEs,                                                   -- 2,457,589
+    Least_Dep_FCEs,                                                  -- 1,922,609
+    Most_Dep_FCEs - Least_Dep_FCEs                                   AS FCE_Gap,              -- 534,980
     ROUND((Most_Dep_FCEs - Least_Dep_FCEs) * 100.0 /
-          NULLIF(Least_Dep_FCEs, 0), 1)                              AS FCE_Uplift_Pct,  -- 27.8%
+          NULLIF(Least_Dep_FCEs, 0), 1)                              AS FCE_Uplift_Pct,       -- 27.8
 
-    -- Emergency admission gap
-    Most_Dep_Emergency                                               AS Most_Dep_Emergency,   -- 832,523
-    Least_Dep_Emergency                                              AS Least_Dep_Emergency,  -- 521,340
+    Most_Dep_Emergency,                                              -- 832,523
+    Least_Dep_Emergency,                                             -- 521,340
     Most_Dep_Emergency - Least_Dep_Emergency                         AS Emergency_Gap,        -- 311,183
-
-    -- Deprivation Emergency Ratio: target = 1.0 (equality). Current: 1.60
     ROUND(Most_Dep_Emergency * 1.0 / NULLIF(Least_Dep_Emergency, 0), 2)
-        AS Deprivation_Emergency_Ratio,  -- 1.60 — 60% more emergencies in most deprived
+                                                                     AS Deprivation_Emergency_Ratio, -- 1.60
 
-    -- Most deprived emergency rate %
-    ROUND(Most_Dep_Emergency * 100.0 / NULLIF(Most_Dep_FAEs, 0), 1)
-        AS Most_Dep_Emergency_Rate_Pct,  -- 33.9%
+    ROUND(Most_Dep_Emergency  * 100.0 / NULLIF(Most_Dep_FAEs, 0), 1)  AS Most_Dep_Emergency_Rate_Pct,  -- 42.0
+    ROUND(Least_Dep_Emergency * 100.0 / NULLIF(Least_Dep_FAEs, 0), 1) AS Least_Dep_Emergency_Rate_Pct, -- 32.6
 
-    -- Bed day gap
     Most_Dep_BedDays - Least_Dep_BedDays                             AS Bed_Day_Gap,          -- 1,921,388
     ROUND((Most_Dep_BedDays - Least_Dep_BedDays) * 100.0 /
-          NULLIF(Least_Dep_BedDays, 0), 1)                           AS Bed_Day_Gap_Pct       -- 53.6%
+          NULLIF(Least_Dep_BedDays, 0), 1)                           AS Bed_Day_Uplift_Pct    -- 53.7
 
 FROM DeprivationPoles;
 ```
@@ -894,41 +960,38 @@ FROM DeprivationPoles;
 
 ```sql
 /* ============================================================================
-   BLOCK 12 — ETHNICITY FCE AND EMERGENCY BREAKDOWN BY BROAD GROUP
+   BLOCK 12 — ETHNICITY FCEs AND EMERGENCY RATE BY BROAD GROUP
    ============================================================================
-   Purpose  : Analyses admission patterns across ONS ethnic groups using the
-              ETHNIC_GROUP_BROAD column from the staging view.
-              Used for CORE20PLUS5 equity analysis.
+   Purpose  : Admission patterns across broad ethnic groups, using
+              ETHNIC_GROUP_BROAD from the staging view.
 
-   Insight  : The 'Unknown' group (13% of FCEs) limits the analytical validity
-              of all ethnic comparisons. Any differential found must be caveated
-              by the fact that unknown ethnicity may not be randomly distributed.
+   Insight  : Ethnicity is not stated or not known for 13.0% of FCEs. Those
+              records may not be spread evenly across groups, so caveat any
+              comparison between groups. Rates are crude, not
+              age-standardised, and HES gives no population denominators.
 
-   Power BI report  : Report 03 — Deprivation & Health Equity (ethnicity tab)
-   NHS framework    : CORE20PLUS5 ethnic minority health inequalities
+   Power BI measures : Ethnicity FCEs (National), Ethnicity Share of FCEs %
    ============================================================================ */
 
 SELECT
     ETHNIC_GROUP_BROAD                                               AS Ethnic_Group,
     IS_ETHNIC_MINORITY,
 
-    SUM(CASE WHEN Measure = 'FCE_SUM'           THEN Measure_Value ELSE 0 END) AS Total_FCEs,
-    SUM(CASE WHEN Measure = 'FAE_EMERGENCY_Sum' THEN Measure_Value ELSE 0 END) AS Emergency_FAEs,
-    SUM(CASE WHEN Measure = 'FCE_BED_DAYS'      THEN Measure_Value ELSE 0 END) AS Total_Bed_Days,
+    SUM(CASE WHEN Measure = 'FCE_SUM'           THEN Measure_Value_Num ELSE 0 END) AS Total_FCEs,
+    SUM(CASE WHEN Measure = 'FAE_SUM'           THEN Measure_Value_Num ELSE 0 END) AS Total_FAEs,
+    SUM(CASE WHEN Measure = 'FAE_EMERGENCY_Sum' THEN Measure_Value_Num ELSE 0 END) AS Emergency_FAEs,
+    SUM(CASE WHEN Measure = 'FCE_BED_DAYS'      THEN Measure_Value_Num ELSE 0 END) AS Total_Bed_Days,
 
-    -- Emergency rate per ethnic group
     ROUND(
-        SUM(CASE WHEN Measure = 'FAE_EMERGENCY_Sum' THEN Measure_Value ELSE 0 END) * 100.0 /
-        NULLIF(SUM(CASE WHEN Measure = 'FCE_SUM' THEN Measure_Value ELSE 0 END), 0),
+        SUM(CASE WHEN Measure = 'FAE_EMERGENCY_Sum' THEN Measure_Value_Num ELSE 0 END) * 100.0 /
+        NULLIF(SUM(CASE WHEN Measure = 'FAE_SUM' THEN Measure_Value_Num ELSE 0 END), 0),
     1) AS Emergency_Rate_Pct,
 
-    -- Share of total FCEs (window function across all groups)
     ROUND(
-        SUM(CASE WHEN Measure = 'FCE_SUM' THEN Measure_Value ELSE 0 END) * 100.0 /
-        SUM(SUM(CASE WHEN Measure = 'FCE_SUM' THEN Measure_Value ELSE 0 END)) OVER (),
-    1) AS Pct_Of_All_Ethnicity_FCEs,
+        SUM(CASE WHEN Measure = 'FCE_SUM' THEN Measure_Value_Num ELSE 0 END) * 100.0 /
+        SUM(SUM(CASE WHEN Measure = 'FCE_SUM' THEN Measure_Value_Num ELSE 0 END)) OVER (),
+    1) AS Pct_Of_All_FCEs,
 
-    -- Flag: is this the 'unknown' group that limits equity analysis?
     CASE WHEN ETHNIC_GROUP_BROAD = 'Unknown' THEN 'DATA QUALITY RISK' ELSE 'OK' END
         AS Data_Quality_Flag
 
@@ -936,6 +999,7 @@ FROM HES.vw_Other
 WHERE Category = 'ETHNICITY'
 GROUP BY ETHNIC_GROUP_BROAD, IS_ETHNIC_MINORITY
 ORDER BY Total_FCEs DESC;
+-- White 72.8% of FCEs · Unknown 13.0% · Asian 6.9% · Black 3.3%
 ```
 
 ---
@@ -944,58 +1008,52 @@ ORDER BY Total_FCEs DESC;
 
 ```sql
 /* ============================================================================
-   BLOCK 13 — ETHNICITY MISSING RATE (CORE20PLUS5 Data Quality KPI)
+   BLOCK 13 — ETHNICITY NOT STATED RATE (data quality KPI)
    ============================================================================
-   Purpose  : Calculates the Ethnicity Missing Rate % — the key data quality
-              indicator required for NHS CORE20PLUS5 compliance submissions.
-              Provider-level ethnicity recording rates can be derived from
-              the provider table to identify worst-performing organisations.
+   Purpose  : Share of FCEs with ethnicity 'Not stated' or 'Not known'.
 
-   Insight  : 13.0% missing (~2.93M FCEs: 1.97M Not Stated, 0.96M Not Known).
-              NICE recommends <5% for valid equity analysis. At 13%, comparisons
-              between ethnic groups carry substantial uncertainty. Improving
-              ethnicity recording is a mandatory data quality priority.
+   Insight  : 13.0% (2,929,044 FCEs: 1,973,824 not stated and 955,220 not
+              known). That limits equity analysis such as Core20PLUS5, which
+              depends on knowing patients' ethnicity.
 
-   Power BI measure : Ethnicity Missing Rate %
+   RAG bands: The thresholds below (5%, 10%, 15%) are illustrative local
+              thresholds, not national standards. Set them to your own data
+              quality policy.
+
+   Power BI measure : Ethnicity Not Stated Rate %
    ============================================================================ */
 
 WITH EthnicityBase AS (
     SELECT
         Code,
-        SUM(CASE WHEN Measure = 'FCE_SUM' THEN Measure_Value ELSE 0 END) AS FCEs
+        SUM(CASE WHEN Measure = 'FCE_SUM' THEN Measure_Value_Num ELSE 0 END) AS FCEs
     FROM HES.vw_Other
     WHERE Category = 'ETHNICITY'
     GROUP BY Code
 ),
 EthnicityTotals AS (
     SELECT
-        SUM(FCEs) AS Total_FCEs,
+        SUM(FCEs)                                                     AS Total_FCEs,
         SUM(CASE WHEN Code IN ('Not stated','Not known') THEN FCEs ELSE 0 END) AS Missing_FCEs,
-        SUM(CASE WHEN Code = 'Not stated' THEN FCEs ELSE 0 END) AS Not_Stated,
-        SUM(CASE WHEN Code = 'Not known'  THEN FCEs ELSE 0 END) AS Not_Known
+        SUM(CASE WHEN Code = 'Not stated' THEN FCEs ELSE 0 END)      AS Not_Stated,
+        SUM(CASE WHEN Code = 'Not known'  THEN FCEs ELSE 0 END)      AS Not_Known
     FROM EthnicityBase
 )
 SELECT
-    Total_FCEs,
-    Missing_FCEs,
-    Not_Stated,
-    Not_Known,
+    Total_FCEs,                                                      -- 22,555,615
+    Missing_FCEs,                                                    -- 2,929,044
+    Not_Stated,                                                      -- 1,973,824
+    Not_Known,                                                       -- 955,220
     Total_FCEs - Missing_FCEs                                        AS Known_Ethnicity_FCEs,
 
-    -- Ethnicity Missing Rate % — Power BI measure equivalent
-    ROUND(Missing_FCEs * 100.0 / NULLIF(Total_FCEs, 0), 1)          AS Ethnicity_Missing_Rate_Pct,
+    ROUND(Missing_FCEs * 100.0 / NULLIF(Total_FCEs, 0), 1)          AS Ethnicity_Not_Stated_Rate_Pct, -- 13.0
 
-    -- CORE20PLUS5 compliance assessment
     CASE
-        WHEN ROUND(Missing_FCEs * 100.0 / NULLIF(Total_FCEs, 0), 1) > 15
-        THEN 'CRITICAL — Fails CORE20PLUS5 reporting threshold (>15%)'
-        WHEN ROUND(Missing_FCEs * 100.0 / NULLIF(Total_FCEs, 0), 1) > 10
-        THEN 'HIGH RISK — Equity analysis substantially limited (10–15%)'
-        WHEN ROUND(Missing_FCEs * 100.0 / NULLIF(Total_FCEs, 0), 1) > 5
-        THEN 'MEDIUM RISK — Improvement required (5–10%)'
-        ELSE 'ACCEPTABLE — Monitor and maintain (<5%)'
-    END AS CORE20PLUS5_Compliance
-    -- Expected: 'HIGH RISK — Equity analysis substantially limited (10–15%)'
+        WHEN Missing_FCEs * 100.0 / NULLIF(Total_FCEs, 0) > 15 THEN 'RED: above 15%'
+        WHEN Missing_FCEs * 100.0 / NULLIF(Total_FCEs, 0) > 10 THEN 'AMBER: 10% to 15%'
+        WHEN Missing_FCEs * 100.0 / NULLIF(Total_FCEs, 0) > 5  THEN 'YELLOW: 5% to 10%'
+        ELSE 'GREEN: 5% or less'
+    END AS Data_Quality_RAG              -- AMBER
 
 FROM EthnicityTotals;
 ```
@@ -1008,121 +1066,107 @@ FROM EthnicityTotals;
 /* ============================================================================
    BLOCK 14 — AGE BAND FCE DISTRIBUTION
    ============================================================================
-   Purpose  : Breaks all FCEs down by age band to reveal the demographic
-              demand profile. Shows where NHS activity volume concentrates by age.
+   Purpose  : FCEs by age band for England, with share and cumulative share.
 
-   Insight  : The 75–79 age band (2,276,417 FCEs) is the single largest
-              individual age cohort in the entire dataset. Patients aged 75+
-              collectively account for 27.5% of all FCEs. With an ageing
-              population, this ratio will grow year-on-year — making geriatric
-              medicine the most critical capacity planning specialty.
+   Insight  : 75–79 is the largest single age band (2,276,417 FCEs). Patients
+              aged 75+ account for 27.5% of all FCEs. The bands sum to
+              22,267,153, which is 288,462 less than total FCEs because age is
+              not recorded for some episodes; percentages here use the sum of
+              the bands.
 
-   Power BI measures : Elderly FCEs 75 Plus, Elderly % of FCEs,
-                       Children FCEs Under 16, Working Age FCEs
+   Power BI measures : FCEs by Age Band, FCEs Aged 75 Plus, FCEs Under 16,
+                       FCEs Aged 16 to 64
    ============================================================================ */
 
+WITH AgeBands AS (
+    SELECT
+        MEASURE,
+        MEASURE_VALUE_NUM AS FCEs,
+        CASE MEASURE
+            WHEN 'Age_0_Sum'       THEN 1  WHEN 'Age_1_4_Sum'     THEN 2
+            WHEN 'Age_5_9_Sum'     THEN 3  WHEN 'Age_10_14_Sum'   THEN 4
+            WHEN 'Age_15_Sum'      THEN 5  WHEN 'Age_16_Sum'      THEN 6
+            WHEN 'Age_17_Sum'      THEN 7  WHEN 'Age_18_Sum'      THEN 8
+            WHEN 'Age_19_Sum'      THEN 9  WHEN 'Age_20_24_Sum'   THEN 10
+            WHEN 'Age_25_29_Sum'   THEN 11 WHEN 'Age_30_34_Sum'   THEN 12
+            WHEN 'Age_35_39_Sum'   THEN 13 WHEN 'Age_40_44_Sum'   THEN 14
+            WHEN 'Age_45_49_Sum'   THEN 15 WHEN 'Age_50_54_Sum'   THEN 16
+            WHEN 'Age_55_59_Sum'   THEN 17 WHEN 'Age_60_64_Sum'   THEN 18
+            WHEN 'Age_65_69_Sum'   THEN 19 WHEN 'Age_70_74_Sum'   THEN 20
+            WHEN 'Age_75_79_Sum'   THEN 21 WHEN 'Age_80_84_Sum'   THEN 22
+            WHEN 'Age_85_89_Sum'   THEN 23 WHEN 'Age_90_Over_Sum' THEN 24
+        END AS Sort_Order
+    FROM HES.vw_Planning
+    WHERE IS_ENGLAND = 1
+      AND MEASURE_TYPE = 'FCE patient age'
+      AND MEASURE_VALUE_NUM IS NOT NULL
+      AND REPORTING_PERIOD = 2425
+)
 SELECT
     MEASURE                                                          AS Age_Band_Code,
-
-    -- Readable age band label (abbreviated from MEASURE codes)
     CASE MEASURE
-        WHEN 'Age_0_Sum'        THEN 'Under 1'
-        WHEN 'Age_1_4_Sum'      THEN '1–4'
-        WHEN 'Age_5_9_Sum'      THEN '5–9'
-        WHEN 'Age_10_14_Sum'    THEN '10–14'
-        WHEN 'Age_15_Sum'       THEN '15'
-        WHEN 'Age_16_Sum'       THEN '16'
-        WHEN 'Age_17_Sum'       THEN '17'
-        WHEN 'Age_18_Sum'       THEN '18'
-        WHEN 'Age_19_Sum'       THEN '19'
-        WHEN 'Age_20_24_Sum'    THEN '20–24'
-        WHEN 'Age_25_29_Sum'    THEN '25–29'
-        WHEN 'Age_30_34_Sum'    THEN '30–34'
-        WHEN 'Age_35_39_Sum'    THEN '35–39'
-        WHEN 'Age_40_44_Sum'    THEN '40–44'
-        WHEN 'Age_45_49_Sum'    THEN '45–49'
-        WHEN 'Age_50_54_Sum'    THEN '50–54'
-        WHEN 'Age_55_59_Sum'    THEN '55–59'
-        WHEN 'Age_60_64_Sum'    THEN '60–64'
-        WHEN 'Age_65_69_Sum'    THEN '65–69'
-        WHEN 'Age_70_74_Sum'    THEN '70–74'
-        WHEN 'Age_75_79_Sum'    THEN '75–79  ← LARGEST COHORT'
-        WHEN 'Age_80_84_Sum'    THEN '80–84'
-        WHEN 'Age_85_89_Sum'    THEN '85–89'
-        WHEN 'Age_90_Over_Sum'  THEN '90+'
+        WHEN 'Age_0_Sum'       THEN 'Under 1'
+        WHEN 'Age_1_4_Sum'     THEN '1-4'
+        WHEN 'Age_5_9_Sum'     THEN '5-9'
+        WHEN 'Age_10_14_Sum'   THEN '10-14'
+        WHEN 'Age_15_Sum'      THEN '15'
+        WHEN 'Age_16_Sum'      THEN '16'
+        WHEN 'Age_17_Sum'      THEN '17'
+        WHEN 'Age_18_Sum'      THEN '18'
+        WHEN 'Age_19_Sum'      THEN '19'
+        WHEN 'Age_20_24_Sum'   THEN '20-24'
+        WHEN 'Age_25_29_Sum'   THEN '25-29'
+        WHEN 'Age_30_34_Sum'   THEN '30-34'
+        WHEN 'Age_35_39_Sum'   THEN '35-39'
+        WHEN 'Age_40_44_Sum'   THEN '40-44'
+        WHEN 'Age_45_49_Sum'   THEN '45-49'
+        WHEN 'Age_50_54_Sum'   THEN '50-54'
+        WHEN 'Age_55_59_Sum'   THEN '55-59'
+        WHEN 'Age_60_64_Sum'   THEN '60-64'
+        WHEN 'Age_65_69_Sum'   THEN '65-69'
+        WHEN 'Age_70_74_Sum'   THEN '70-74'
+        WHEN 'Age_75_79_Sum'   THEN '75-79'
+        WHEN 'Age_80_84_Sum'   THEN '80-84'
+        WHEN 'Age_85_89_Sum'   THEN '85-89'
+        WHEN 'Age_90_Over_Sum' THEN '90+'
         ELSE MEASURE
     END                                                              AS Age_Band,
-
-    MEASURE_VALUE_NUM                                                AS FCEs,
-
-    -- % of all FCEs this age band represents
-    ROUND(MEASURE_VALUE_NUM * 100.0 /
-          SUM(MEASURE_VALUE_NUM) OVER (PARTITION BY (SELECT NULL)), 1)
-        AS Pct_Of_All_FCEs,
-
-    -- Cumulative %: shows where demand accumulates across age
-    ROUND(SUM(MEASURE_VALUE_NUM) OVER (
-        ORDER BY CASE MEASURE
-            WHEN 'Age_0_Sum' THEN 1  WHEN 'Age_1_4_Sum' THEN 2
-            WHEN 'Age_5_9_Sum' THEN 3 WHEN 'Age_10_14_Sum' THEN 4
-            WHEN 'Age_15_Sum' THEN 5 WHEN 'Age_16_Sum' THEN 6
-            WHEN 'Age_17_Sum' THEN 7 WHEN 'Age_18_Sum' THEN 8
-            WHEN 'Age_19_Sum' THEN 9 WHEN 'Age_20_24_Sum' THEN 10
-            WHEN 'Age_25_29_Sum' THEN 11 WHEN 'Age_30_34_Sum' THEN 12
-            WHEN 'Age_35_39_Sum' THEN 13 WHEN 'Age_40_44_Sum' THEN 14
-            WHEN 'Age_45_49_Sum' THEN 15 WHEN 'Age_50_54_Sum' THEN 16
-            WHEN 'Age_55_59_Sum' THEN 17 WHEN 'Age_60_64_Sum' THEN 18
-            WHEN 'Age_65_69_Sum' THEN 19 WHEN 'Age_70_74_Sum' THEN 20
-            WHEN 'Age_75_79_Sum' THEN 21 WHEN 'Age_80_84_Sum' THEN 22
-            WHEN 'Age_85_89_Sum' THEN 23 WHEN 'Age_90_Over_Sum' THEN 24
-        END
-        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-    ) * 100.0 / SUM(MEASURE_VALUE_NUM) OVER (PARTITION BY (SELECT NULL)), 1)
-        AS Cumulative_Pct,
-
-    -- Age group classification for Power BI measure equivalence
+    FCEs,
+    ROUND(FCEs * 100.0 / SUM(FCEs) OVER (), 1)                       AS Pct_Of_Banded_FCEs,
+    ROUND(SUM(FCEs) OVER (ORDER BY Sort_Order ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+          * 100.0 / SUM(FCEs) OVER (), 1)                            AS Cumulative_Pct,
+    RANK() OVER (ORDER BY FCEs DESC)                                 AS Volume_Rank,
     CASE
-        WHEN MEASURE IN ('Age_0_Sum','Age_1_4_Sum','Age_5_9_Sum',
-                          'Age_10_14_Sum','Age_15_Sum')              THEN 'Children (<16)'
-        WHEN MEASURE IN ('Age_75_79_Sum','Age_80_84_Sum',
-                          'Age_85_89_Sum','Age_90_Over_Sum')         THEN 'Elderly 75+'
-        ELSE 'Working Age / Younger Adult'
-    END                                                              AS Age_Group_Category
-
-FROM HES.vw_Planning
-WHERE IS_ENGLAND = 1
-  AND MEASURE LIKE 'Age_%'
-  AND MEASURE_VALUE_NUM IS NOT NULL
-  AND REPORTING_PERIOD = 2425
-ORDER BY CASE MEASURE
-    WHEN 'Age_0_Sum' THEN 1  WHEN 'Age_1_4_Sum' THEN 2
-    WHEN 'Age_5_9_Sum' THEN 3 WHEN 'Age_10_14_Sum' THEN 4
-    WHEN 'Age_15_Sum' THEN 5  WHEN 'Age_75_79_Sum' THEN 21
-    WHEN 'Age_80_84_Sum' THEN 22 WHEN 'Age_85_89_Sum' THEN 23
-    WHEN 'Age_90_Over_Sum' THEN 24 ELSE 10
-END;
+        WHEN Sort_Order <= 5  THEN 'Under 16'
+        WHEN Sort_Order <= 18 THEN '16-64'
+        WHEN Sort_Order <= 20 THEN '65-74'
+        ELSE '75+'
+    END                                                              AS Life_Stage
+FROM AgeBands
+ORDER BY Sort_Order;
+-- Volume_Rank 1 = 75-79 (2,276,417)
 ```
 
 ---
 
-## 15 — Gender Equity Analysis
+## 15 — Gender Analysis
 
 ```sql
 /* ============================================================================
-   BLOCK 15 — GENDER EQUITY ANALYSIS
+   BLOCK 15 — GENDER ANALYSIS
    ============================================================================
-   Purpose  : Compares male vs female FCE volumes and derives the gender
-              metrics. Includes maternity volume to contextualise the female
-              excess — the excess is not uniformly distributed.
+   Purpose  : Male and female FCE volumes, with maternity admissions for
+              context.
 
-   Insight  : 12.28M female vs 10.13M male FCEs (54.8% female; 21% excess).
-              The entire excess concentrates in maternity (1.32M O00-O99) and
-              the 75+ age bands where women outlive men. Outside these clinical
-              contexts, male and female admission rates are broadly similar.
-              This means the gender gap is a targeted issue, not a general one.
+   Insight  : 12.28M female vs 10.13M male FCEs (54.8% female among FCEs with
+              a known gender; 21.3% more female than male FCEs). Maternity
+              (ICD-10 chapter O00-O99) accounts for 1.32M admissions, about
+              61% of the 2.16M difference in size. The planning file has no
+              gender-by-age split, so it cannot show where the rest of the
+              difference comes from.
 
-   Power BI measures : Male FCEs, Female FCEs, Female % of FCEs,
-                       Maternity Admissions
+   Power BI measures : Male FCEs, Female FCEs, Gender Unknown FCEs,
+                       Female % of FCEs
    ============================================================================ */
 
 SELECT
@@ -1133,30 +1177,27 @@ SELECT
         AS Female_FCEs,                  -- 12,282,856
 
     SUM(CASE WHEN MEASURE = 'FCE_UNKNOWN_GENDER_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END)
-        AS Unknown_Gender_FCEs,          -- 147,692  (0.7% — low, acceptable)
+        AS Unknown_Gender_FCEs,          -- 147,692 (0.7% of FCEs)
 
-    -- Female % — England: 54.8%
     ROUND(
         SUM(CASE WHEN MEASURE = 'FCE_FEMALE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END) * 100.0 /
         NULLIF(
             SUM(CASE WHEN MEASURE = 'FCE_MALE_SUM'   THEN MEASURE_VALUE_NUM ELSE 0 END) +
             SUM(CASE WHEN MEASURE = 'FCE_FEMALE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END),
-        0), 1) AS Female_Pct,            -- 54.8%
+        0), 1) AS Female_Pct_Of_Known,   -- 54.8
 
-    -- Female excess over male (absolute)
     SUM(CASE WHEN MEASURE = 'FCE_FEMALE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END) -
     SUM(CASE WHEN MEASURE = 'FCE_MALE_SUM'   THEN MEASURE_VALUE_NUM ELSE 0 END)
-        AS Female_Excess_FCEs,           -- 2,157,789
+        AS Female_Minus_Male_FCEs,       -- 2,157,789
 
-    -- % excess above male volume
     ROUND((
         SUM(CASE WHEN MEASURE = 'FCE_FEMALE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END) -
         SUM(CASE WHEN MEASURE = 'FCE_MALE_SUM'   THEN MEASURE_VALUE_NUM ELSE 0 END)
     ) * 100.0 /
     NULLIF(SUM(CASE WHEN MEASURE = 'FCE_MALE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    1) AS Female_Pct_Above_Male,         -- ~21.3%
+    1) AS Female_Pct_Above_Male,         -- 21.3
 
-    -- Maternity admissions (ICD-10 O chapter): explains significant female excess
+    -- Maternity: FAEs with a primary diagnosis in ICD-10 chapter O00-O99
     SUM(CASE WHEN MEASURE = 'O00_O99' THEN MEASURE_VALUE_NUM ELSE 0 END)
         AS Maternity_FAEs                -- 1,317,464
 
@@ -1171,73 +1212,60 @@ WHERE IS_ENGLAND = 1
 
 ```sql
 /* ============================================================================
-   BLOCK 16 — ICD-10 DISEASE CHAPTER ADMISSIONS RANKING
+   BLOCK 16 — ICD-10 DIAGNOSIS CHAPTER RANKING
    ============================================================================
-   Purpose  : Ranks all 21 ICD-10 disease chapters by FAE volume. Provides the
-              full disease burden profile for clinical pathway planning.
+   Purpose  : Ranks the 21 published ICD-10 chapter groups by FAE volume
+              (primary diagnosis). The chapters sum exactly to total FAEs.
 
-   Insight  : Cancer (C00-D48) 2.52M and Digestive (K00-K93) 2.51M are jointly
-              the largest chapters — representing 27.3% of all 18.47M admissions.
-              They exceed Respiratory + Circulatory combined. Mental Health (F00-F99)
-              at 0.7% is structurally invisible — see Block 26 for full analysis.
+   Insight  : Neoplasms (C00-D48, 2.52M) and digestive (K00-K93, 2.51M) are
+              the two largest chapters: 27.2% of all 18.47M admissions
+              together. Neoplasms alone is larger than respiratory and
+              circulatory combined (2.12M). Mental and behavioural disorders
+              (F00-F99) are 0.7%; see Block 26 for why.
 
-   Power BI measures : Cancer Admissions C00 D48, Digestive Admissions K00 K93,
-                       Respiratory J00 J99, Circulatory I00 I99,
-                       Mental Health F00 F99, Musculoskeletal M00 M99
+   Power BI measures : Admissions by Diagnosis Chapter,
+                       Mental Health Admissions (F00-F99)
    ============================================================================ */
 
 SELECT
     MEASURE                                                          AS ICD10_Chapter_Code,
 
     CASE MEASURE
-        WHEN 'A00_B99' THEN 'Infectious & Parasitic Diseases'
-        WHEN 'C00_D48' THEN 'Neoplasms (Cancer) ← Joint Largest'
-        WHEN 'D50_D89' THEN 'Blood & Immune Disorders'
-        WHEN 'E00_E90' THEN 'Endocrine, Nutritional & Metabolic'
-        WHEN 'F00_F99' THEN 'Mental & Behavioural Disorders ← Under-counted'
-        WHEN 'G00_G99' THEN 'Nervous System Diseases'
-        WHEN 'H00_H59' THEN 'Eye & Adnexa Disorders'
-        WHEN 'H60_H95' THEN 'Ear & Mastoid Disorders'
-        WHEN 'I00_I99' THEN 'Circulatory System Diseases'
-        WHEN 'J00_J99' THEN 'Respiratory System Diseases'
-        WHEN 'K00_K93' THEN 'Digestive System Diseases ← Joint Largest'
-        WHEN 'L00_L99' THEN 'Skin & Subcutaneous Disorders'
-        WHEN 'M00_M99' THEN 'Musculoskeletal Disorders'
-        WHEN 'N00_N99' THEN 'Genitourinary Diseases'
-        WHEN 'O00_O99' THEN 'Pregnancy, Childbirth & Puerperium'
-        WHEN 'P00_P96' THEN 'Perinatal Conditions'
-        WHEN 'Q00_Q99' THEN 'Congenital Malformations'
-        WHEN 'R00_R99' THEN 'Symptoms, Signs & Unspecified'
-        WHEN 'S00_T98' THEN 'Injury, Poisoning & External Causes'
-        WHEN 'U00_U89' THEN 'Special Purposes (incl. COVID-19)'
-        WHEN 'Z00_Z99' THEN 'Factors Influencing Health Status'
+        WHEN 'A00_B99' THEN 'Certain infectious and parasitic diseases'
+        WHEN 'C00_D48' THEN 'Neoplasms'
+        WHEN 'D50_D89' THEN 'Diseases of the blood and immune mechanism'
+        WHEN 'E00_E90' THEN 'Endocrine, nutritional and metabolic diseases'
+        WHEN 'F00_F99' THEN 'Mental and behavioural disorders'
+        WHEN 'G00_G99' THEN 'Diseases of the nervous system'
+        WHEN 'H00_H59' THEN 'Diseases of the eye and adnexa'
+        WHEN 'H60_H95' THEN 'Diseases of the ear and mastoid process'
+        WHEN 'I00_I99' THEN 'Diseases of the circulatory system'
+        WHEN 'J00_J99' THEN 'Diseases of the respiratory system'
+        WHEN 'K00_K93' THEN 'Diseases of the digestive system'
+        WHEN 'L00_L99' THEN 'Diseases of the skin and subcutaneous tissue'
+        WHEN 'M00_M99' THEN 'Diseases of the musculoskeletal system'
+        WHEN 'N00_N99' THEN 'Diseases of the genitourinary system'
+        WHEN 'O00_O99' THEN 'Pregnancy, childbirth and the puerperium'
+        WHEN 'P00_P96' THEN 'Certain conditions originating in the perinatal period'
+        WHEN 'Q00_Q99' THEN 'Congenital malformations'
+        WHEN 'R00_R99' THEN 'Symptoms, signs and abnormal findings'
+        WHEN 'S00_T98' THEN 'Injury, poisoning and other external causes'
+        WHEN 'U00_U89' THEN 'Codes for special purposes (includes COVID-19)'
+        WHEN 'Z00_Z99' THEN 'Factors influencing health status'
         ELSE MEASURE
     END                                                              AS Chapter_Name,
 
-    -- Preventable flag: evidence-based preventable admission chapters
-    CASE WHEN MEASURE IN ('E00_E90','I00_I99','J00_J99','S00_T98')
-         THEN 'Yes' ELSE 'No'
-    END                                                              AS Is_Preventable,
-
     MEASURE_VALUE_NUM                                                AS FAEs,
-
-    -- % of all national admissions
-    ROUND(MEASURE_VALUE_NUM * 100.0 /
-          SUM(MEASURE_VALUE_NUM) OVER (), 1)                         AS Pct_Of_Total_FAEs,
-
+    ROUND(MEASURE_VALUE_NUM * 100.0 / SUM(MEASURE_VALUE_NUM) OVER (), 1) AS Pct_Of_Total_FAEs,
     RANK() OVER (ORDER BY MEASURE_VALUE_NUM DESC)                    AS Volume_Rank
 
 FROM HES.vw_Planning
 WHERE IS_ENGLAND = 1
-  AND MEASURE IN (
-        'A00_B99','C00_D48','D50_D89','E00_E90','F00_F99',
-        'G00_G99','H00_H59','H60_H95','I00_I99','J00_J99',
-        'K00_K93','L00_L99','M00_M99','N00_N99','O00_O99',
-        'P00_P96','Q00_Q99','R00_R99','S00_T98','U00_U89','Z00_Z99'
-  )
+  AND MEASURE_TYPE = 'FAE primary diagnosis chapter'
   AND MEASURE_VALUE_NUM IS NOT NULL
   AND REPORTING_PERIOD = 2425
 ORDER BY FAEs DESC;
+-- 1 Neoplasms 2,517,314 (13.6%) · 2 Digestive 2,513,714 (13.6%) · 3 Symptoms and signs 2,086,280 (11.3%)
 ```
 
 ---
@@ -1246,45 +1274,35 @@ ORDER BY FAEs DESC;
 
 ```sql
 /* ============================================================================
-   BLOCK 17 — NO PROCEDURE FCEs (The Invisible Medical Burden)
+   BLOCK 17 — FCEs WITH NO PROCEDURE
    ============================================================================
-   Purpose  : Quantifies the scale of medical admissions with no surgical
-              procedure — the cohort that dominates bed day consumption and
-              drives the extreme LOS mean vs median gap.
+   Purpose  : Size of the activity with no OPCS-4 procedure recorded, mostly
+              medical admissions.
 
-   Insight  : 9,017,535 FCEs (40% of total) have no recorded OPCS-4 procedure.
-              This medical admission cohort explains why mean LOS (4.69 days)
-              is 4.69× the median (1 day) — long-stay medical patients are the
-              real driver of the beds crisis, not surgical backlogs.
+   Insight  : 9,017,535 FCEs (40.0%) have no procedure. Procedure-based
+              efficiency work (theatres, day surgery) does not reach this
+              activity. This file has no length of stay for no-procedure FCEs,
+              so it cannot show how much of the mean to median gap in length
+              of stay (4.69 vs 1 day) they cause.
 
-   Power BI measure : No Procedure FCEs
+   Power BI measures : No Procedure FCEs, No Procedure % of FCEs
    ============================================================================ */
 
 SELECT
-    -- No procedure FCEs — patients admitted for medical conditions
     SUM(CASE WHEN MEASURE = 'No_Procedure_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END)
         AS No_Procedure_FCEs,            -- 9,017,535
 
-    -- FCEs with a procedure — surgical and interventional
     SUM(CASE WHEN MEASURE = 'FCE_SUM'          THEN MEASURE_VALUE_NUM ELSE 0 END) -
     SUM(CASE WHEN MEASURE = 'No_Procedure_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END)
         AS With_Procedure_FCEs,          -- 13,538,080
 
-    -- No-procedure rate
     ROUND(
         SUM(CASE WHEN MEASURE = 'No_Procedure_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END) * 100.0 /
         NULLIF(SUM(CASE WHEN MEASURE = 'FCE_SUM'   THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    1) AS No_Procedure_Rate_Pct,         -- 40.0%
+    1) AS No_Procedure_Rate_Pct,         -- 40.0
 
-    -- Total FCEs for reference
     SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END)
-        AS Total_FCEs,
-
-    -- Mean vs Median LOS (the statistical signature of this cohort's impact)
-    MAX(CASE WHEN MEASURE = 'SPELDUR_CALC_Mean'   THEN MEASURE_VALUE_NUM END)
-        AS Mean_LOS_Days,                -- 4.69 days (pulled up by long-stay medical)
-    MAX(CASE WHEN MEASURE = 'SPELDUR_CALC_Median' THEN MEASURE_VALUE_NUM END)
-        AS Median_LOS_Days               -- 1 day (reflects day cases)
+        AS Total_FCEs                    -- 22,555,615
 
 FROM HES.vw_Planning
 WHERE IS_ENGLAND = 1
@@ -1299,46 +1317,41 @@ WHERE IS_ENGLAND = 1
 /* ============================================================================
    BLOCK 18 — TOP 20 OPCS-4 PROCEDURES BY FCE VOLUME
    ============================================================================
-   Purpose  : Identifies the highest-volume surgical procedures nationally.
-              Drives theatre capacity planning and elective recovery targeting.
-              Includes day case rate per procedure to spot conversion opportunities.
+   Purpose  : The highest-volume 4-character procedures in England, with
+              emergency share and day case rate.
 
-   Insight  : High-volume procedures with low day case rates represent the
-              greatest opportunity for efficiency improvement. Ophthalmology (C)
-              and general surgery (H) are primary targets as they have high volumes
-              and well-established day case conversion pathways.
+   Note     : FCEs are counted by main procedure. Code '-' (no procedure) and
+              '&' (invalid or unknown code) are excluded. The emergency column
+              counts FAEs, so it is divided by FAEs, not FCEs.
 
-   Power BI report : Report 05 — Clinical Demand Analysis
+   Power BI measures : Procedure FCEs (National),
+                       Day Case Rate % by Procedure (National)
    ============================================================================ */
 
 SELECT TOP 20
     p.Code                                                           AS OPCS4_Code,
     LEFT(p.Code, 1)                                                  AS Chapter_Letter,
 
-    -- FCE and emergency volumes
-    SUM(CASE WHEN p.Measure = 'FCE_Sum'           THEN p.[Measure Value] ELSE 0 END)
-        AS Total_FCEs,
-    SUM(CASE WHEN p.Measure = 'FAE_EMERGENCY_Sum' THEN p.[Measure Value] ELSE 0 END)
-        AS Emergency_FCEs,
+    SUM(CASE WHEN p.Measure = 'FCE_Sum'           THEN p.Measure_Value_Num ELSE 0 END) AS Total_FCEs,
+    SUM(CASE WHEN p.Measure = 'FAE_Sum'           THEN p.Measure_Value_Num ELSE 0 END) AS Total_FAEs,
+    SUM(CASE WHEN p.Measure = 'FAE_EMERGENCY_Sum' THEN p.Measure_Value_Num ELSE 0 END) AS Emergency_FAEs,
 
-    -- Emergency rate per procedure — high = often done as emergency
     ROUND(
-        SUM(CASE WHEN p.Measure = 'FAE_EMERGENCY_Sum' THEN p.[Measure Value] ELSE 0 END) * 100.0 /
-        NULLIF(SUM(CASE WHEN p.Measure = 'FCE_Sum'    THEN p.[Measure Value] ELSE 0 END), 0),
+        SUM(CASE WHEN p.Measure = 'FAE_EMERGENCY_Sum' THEN p.Measure_Value_Num ELSE 0 END) * 100.0 /
+        NULLIF(SUM(CASE WHEN p.Measure = 'FAE_Sum'    THEN p.Measure_Value_Num ELSE 0 END), 0),
     1) AS Emergency_Rate_Pct,
 
-    -- Day case rate per procedure — low + high volume = conversion opportunity
     ROUND(
-        SUM(CASE WHEN p.Measure = 'FCE_DAY_CASES_Sum' THEN p.[Measure Value] ELSE 0 END) * 100.0 /
-        NULLIF(SUM(CASE WHEN p.Measure = 'FCE_Sum'    THEN p.[Measure Value] ELSE 0 END), 0),
+        SUM(CASE WHEN p.Measure = 'FCE_DAY_CASES_Sum' THEN p.Measure_Value_Num ELSE 0 END) * 100.0 /
+        NULLIF(SUM(CASE WHEN p.Measure = 'FCE_Sum'    THEN p.Measure_Value_Num ELSE 0 END), 0),
     1) AS Day_Case_Rate_Pct
 
-FROM dbo.HES_Procedures p
-WHERE p.Category = 'OPERTN_4_01'         -- 4-digit OPCS codes
-  AND p.[Measure Value] IS NOT NULL
-  AND p.[Measure Value] > 0
+FROM HES.vw_Procedures p
+WHERE p.Category = 'OPERTN_4_01'
+  AND p.Code NOT IN ('-', '&')
 GROUP BY p.Code
 ORDER BY Total_FCEs DESC;
+-- Top 3: X29.2 (759,417) · C75.1 (674,142) · U21.2 (556,036)
 ```
 
 ---
@@ -1347,56 +1360,61 @@ ORDER BY Total_FCEs DESC;
 
 ```sql
 /* ============================================================================
-   BLOCK 19 — PROCEDURE CHAPTER SUMMARY (OPCS-4 A–Z)
+   BLOCK 19 — PROCEDURE CHAPTER SUMMARY (OPCS-4 chapters A to Z)
    ============================================================================
-   Purpose  : Aggregates all OPCS-4 procedures to chapter level for high-level
-              surgical workload profiling. Maps chapter letters to clinical names.
-              Used alongside Block 18 for theatre planning decisions.
+   Purpose  : Rolls 3-character procedures up to OPCS-4 chapters.
 
-   Insight  : Chapter W (Other Bones & Joints) and Chapter H (Lower Digestive)
-              typically represent the largest surgical volumes. These are the
-              primary targets for elective recovery investment.
+   Insight  : Chapter X (miscellaneous operations, which includes
+              chemotherapy and drug delivery) is the largest at 2.75M FCEs,
+              then U (diagnostic imaging, testing and rehabilitation, 2.02M)
+              and H (lower digestive tract, 1.21M). Chapter C (eye, 1.02M) has
+              the highest day case rate of the large surgical chapters.
+
+   Power BI measure : FCEs by Procedure Group
    ============================================================================ */
 
 SELECT
     LEFT(Code, 1)                                                    AS OPCS_Chapter,
-
     CASE LEFT(Code, 1)
-        WHEN 'A' THEN 'Nervous System'
-        WHEN 'B' THEN 'Endocrine & Breast'
+        WHEN 'A' THEN 'Nervous system'
+        WHEN 'B' THEN 'Endocrine system and breast'
         WHEN 'C' THEN 'Eye'
         WHEN 'D' THEN 'Ear'
-        WHEN 'E' THEN 'Respiratory Tract'
+        WHEN 'E' THEN 'Respiratory tract'
         WHEN 'F' THEN 'Mouth'
-        WHEN 'G' THEN 'Upper Digestive'
-        WHEN 'H' THEN 'Lower Digestive'
-        WHEN 'J' THEN 'Other Abdominal'
+        WHEN 'G' THEN 'Upper digestive tract'
+        WHEN 'H' THEN 'Lower digestive tract'
+        WHEN 'J' THEN 'Other abdominal organs, principally digestive'
         WHEN 'K' THEN 'Heart'
-        WHEN 'L' THEN 'Arteries & Veins'
+        WHEN 'L' THEN 'Arteries and veins'
         WHEN 'M' THEN 'Urinary'
-        WHEN 'N' THEN 'Male Genital'
-        WHEN 'P' THEN 'Lower Female Genital'
-        WHEN 'Q' THEN 'Upper Female Genital'
-        WHEN 'R' THEN 'Pregnancy Related'
+        WHEN 'N' THEN 'Male genital organs'
+        WHEN 'P' THEN 'Lower female genital tract'
+        WHEN 'Q' THEN 'Upper female genital tract'
+        WHEN 'R' THEN 'Female genital tract (pregnancy and childbirth)'
         WHEN 'S' THEN 'Skin'
-        WHEN 'T' THEN 'Soft Tissue'
-        WHEN 'V' THEN 'Skull & Spine'
-        WHEN 'W' THEN 'Other Bones & Joints'
-        WHEN 'X' THEN 'Miscellaneous'
-        ELSE 'Other/Subsidiary'
+        WHEN 'T' THEN 'Soft tissue'
+        WHEN 'U' THEN 'Diagnostic imaging, testing and rehabilitation'
+        WHEN 'V' THEN 'Bones and joints of skull and spine'
+        WHEN 'W' THEN 'Other bones and joints'
+        WHEN 'X' THEN 'Miscellaneous operations'
+        WHEN 'Y' THEN 'Subsidiary: methods of operation'
+        WHEN 'Z' THEN 'Subsidiary: sites of operation'
+        ELSE 'Other'                      -- chapter O (36,630 FCEs) is not in this lookup
     END                                                              AS Chapter_Name,
 
-    SUM(CASE WHEN Measure = 'FCE_Sum'           THEN [Measure Value] ELSE 0 END) AS Total_FCEs,
-    SUM(CASE WHEN Measure = 'FAE_EMERGENCY_Sum' THEN [Measure Value] ELSE 0 END) AS Emergency_FCEs,
-    SUM(CASE WHEN Measure = 'FCE_DAY_CASES_Sum' THEN [Measure Value] ELSE 0 END) AS Day_Case_FCEs,
+    SUM(CASE WHEN Measure = 'FCE_Sum'           THEN Measure_Value_Num ELSE 0 END) AS Total_FCEs,
+    SUM(CASE WHEN Measure = 'FAE_EMERGENCY_Sum' THEN Measure_Value_Num ELSE 0 END) AS Emergency_FAEs,
+    SUM(CASE WHEN Measure = 'FCE_DAY_CASES_Sum' THEN Measure_Value_Num ELSE 0 END) AS Day_Case_FCEs,
 
     ROUND(
-        SUM(CASE WHEN Measure = 'FCE_DAY_CASES_Sum' THEN [Measure Value] ELSE 0 END) * 100.0 /
-        NULLIF(SUM(CASE WHEN Measure = 'FCE_Sum' THEN [Measure Value] ELSE 0 END), 0),
+        SUM(CASE WHEN Measure = 'FCE_DAY_CASES_Sum' THEN Measure_Value_Num ELSE 0 END) * 100.0 /
+        NULLIF(SUM(CASE WHEN Measure = 'FCE_Sum' THEN Measure_Value_Num ELSE 0 END), 0),
     1) AS Day_Case_Rate_Pct
 
-FROM dbo.HES_Procedures
-WHERE Category = 'OPERTN_4_01'
+FROM HES.vw_Procedures
+WHERE Category = 'OPERTN_3_01'
+  AND Code NOT IN ('-', '&')              -- no procedure / unknown code
 GROUP BY LEFT(Code, 1)
 ORDER BY Total_FCEs DESC;
 ```
@@ -1407,86 +1425,95 @@ ORDER BY Total_FCEs DESC;
 
 ```sql
 /* ============================================================================
-   BLOCK 20 — SPECIALTY DEMAND ANALYSIS (MAINSPEF)
+   BLOCK 20 — SPECIALTY DEMAND ANALYSIS (MAIN SPECIALTY)
    ============================================================================
-   Purpose  : Ranks all specialties by FCE volume with emergency rate, bed day
-              intensity, and mean wait time. Powers the specialty heatmap in
-              Report 05.
+   Purpose  : Ranks main specialties by FCEs, with emergency rate, bed days
+              per FCE and mean elective wait.
 
-   Insight  : General Medicine (Specialty 300) alone generates ~3.27M FCEs,
-              ~1.73M emergencies and ~8.64M bed days — approximately 40% of all
-              emergency bed pressure from a single specialty. Geriatric Medicine
-              (420) is the fastest-growing and highest bed-day-per-FCE specialty.
+   Insight  : General internal medicine (300) has 3.27M FCEs, 1.73M emergency
+              admissions (26% of all emergency FAEs) and 8.64M bed days.
+              Geriatric medicine (430) averages 5.9 bed days per FCE, more
+              than twice general medicine's 2.6.
 
-   Power BI report : Report 05 — Clinical Demand Analysis (specialty heatmap)
+   Note     : Code '&' (not known) is excluded; TRY_CAST guards the numeric
+              grouping. Names follow the NHS Data Dictionary MAIN SPECIALTY
+              CODE list (data/reference/main_specialty.csv has all codes).
+
+   Power BI measures : Specialty FCEs (National),
+                       Specialty Emergency Rate % (National),
+                       Specialty Mean Length of Stay (National)
    ============================================================================ */
 
 SELECT
     o.Code                                                           AS Specialty_Code,
 
-    -- Specialty name lookup — key codes (extend table as needed)
     CASE o.Code
         WHEN '100' THEN 'General Surgery'
         WHEN '101' THEN 'Urology'
-        WHEN '110' THEN 'Orthopaedics'
-        WHEN '120' THEN 'ENT'
+        WHEN '110' THEN 'Trauma and Orthopaedics'
+        WHEN '120' THEN 'Ear Nose and Throat'
         WHEN '130' THEN 'Ophthalmology'
         WHEN '150' THEN 'Neurosurgery'
         WHEN '160' THEN 'Plastic Surgery'
-        WHEN '180' THEN 'Accident & Emergency'
-        WHEN '300' THEN 'General Medicine ← Largest by FCE'
+        WHEN '180' THEN 'Emergency Medicine'
+        WHEN '300' THEN 'General Internal Medicine'
         WHEN '301' THEN 'Gastroenterology'
         WHEN '302' THEN 'Endocrinology'
+        WHEN '303' THEN 'Clinical Haematology'
         WHEN '320' THEN 'Cardiology'
-        WHEN '326' THEN 'Stroke Medicine'
+        WHEN '326' THEN 'Acute Internal Medicine'
         WHEN '330' THEN 'Dermatology'
         WHEN '340' THEN 'Respiratory Medicine'
+        WHEN '361' THEN 'Renal Medicine'
         WHEN '370' THEN 'Medical Oncology'
         WHEN '400' THEN 'Neurology'
         WHEN '410' THEN 'Rheumatology'
-        WHEN '420' THEN 'Geriatric Medicine ← Fast-growing'
-        WHEN '500' THEN 'Obstetrics'
-        WHEN '501' THEN 'Gynaecology'
+        WHEN '420' THEN 'Paediatrics'
+        WHEN '430' THEN 'Geriatric Medicine'
+        WHEN '501' THEN 'Obstetrics'
+        WHEN '502' THEN 'Gynaecology'
+        WHEN '560' THEN 'Midwifery'
         WHEN '710' THEN 'Adult Mental Illness'
         WHEN '800' THEN 'Clinical Oncology'
         ELSE CONCAT('Specialty ', o.Code)
     END                                                              AS Specialty_Name,
 
-    -- Clinical group for heatmap colour coding
     CASE
-        WHEN CAST(o.Code AS INT) BETWEEN 100 AND 199 THEN 'Surgery'
-        WHEN CAST(o.Code AS INT) BETWEEN 300 AND 499 THEN 'Medicine'
-        WHEN CAST(o.Code AS INT) BETWEEN 500 AND 599 THEN 'Women & Children'
-        WHEN CAST(o.Code AS INT) BETWEEN 700 AND 799 THEN 'Mental Health'
-        WHEN CAST(o.Code AS INT) BETWEEN 800 AND 899 THEN 'Oncology'
+        WHEN TRY_CAST(o.Code AS INT) BETWEEN 100 AND 199 THEN 'Surgical'
+        WHEN TRY_CAST(o.Code AS INT) BETWEEN 300 AND 499 THEN 'Medical (incl. paediatrics)'
+        WHEN TRY_CAST(o.Code AS INT) BETWEEN 500 AND 599 THEN 'Obstetrics and gynaecology'
+        WHEN TRY_CAST(o.Code AS INT) BETWEEN 700 AND 799 THEN 'Mental health'
+        WHEN TRY_CAST(o.Code AS INT) BETWEEN 800 AND 899 THEN 'Oncology and other'
         ELSE 'Other'
     END                                                              AS Specialty_Group,
 
-    SUM(CASE WHEN o.Measure = 'FCE_SUM'           THEN o.Measure_Value ELSE 0 END) AS Total_FCEs,
-    SUM(CASE WHEN o.Measure = 'FAE_EMERGENCY_Sum' THEN o.Measure_Value ELSE 0 END) AS Emergency_FAEs,
-    SUM(CASE WHEN o.Measure = 'FCE_BED_DAYS'      THEN o.Measure_Value ELSE 0 END) AS Total_Bed_Days,
+    SUM(CASE WHEN o.Measure = 'FCE_SUM'           THEN o.Measure_Value_Num ELSE 0 END) AS Total_FCEs,
+    SUM(CASE WHEN o.Measure = 'FAE_SUM'           THEN o.Measure_Value_Num ELSE 0 END) AS Total_FAEs,
+    SUM(CASE WHEN o.Measure = 'FAE_EMERGENCY_Sum' THEN o.Measure_Value_Num ELSE 0 END) AS Emergency_FAEs,
+    SUM(CASE WHEN o.Measure = 'FCE_BED_DAYS'      THEN o.Measure_Value_Num ELSE 0 END) AS Total_Bed_Days,
 
-    -- Emergency rate per specialty
     ROUND(
-        SUM(CASE WHEN o.Measure = 'FAE_EMERGENCY_Sum' THEN o.Measure_Value ELSE 0 END) * 100.0 /
-        NULLIF(SUM(CASE WHEN o.Measure = 'FCE_SUM' THEN o.Measure_Value ELSE 0 END), 0),
+        SUM(CASE WHEN o.Measure = 'FAE_EMERGENCY_Sum' THEN o.Measure_Value_Num ELSE 0 END) * 100.0 /
+        NULLIF(SUM(CASE WHEN o.Measure = 'FAE_SUM' THEN o.Measure_Value_Num ELSE 0 END), 0),
     1) AS Emergency_Rate_Pct,
 
-    -- Bed days per FCE — identifies highest-intensity specialties
     ROUND(
-        SUM(CASE WHEN o.Measure = 'FCE_BED_DAYS' THEN o.Measure_Value ELSE 0 END) /
-        NULLIF(SUM(CASE WHEN o.Measure = 'FCE_SUM' THEN o.Measure_Value ELSE 0 END), 0),
+        SUM(CASE WHEN o.Measure = 'FCE_BED_DAYS' THEN o.Measure_Value_Num ELSE 0 END) /
+        NULLIF(SUM(CASE WHEN o.Measure = 'FCE_SUM' THEN o.Measure_Value_Num ELSE 0 END), 0),
     2) AS Bed_Days_per_FCE,
 
-    -- Mean elective wait per specialty
-    MAX(CASE WHEN o.Measure = 'ELECDUR_CALC_MEAN' THEN o.Measure_Value END)
+    -- Numeric MAX, so 99.5 does not sort above 100.2 as text would
+    ROUND(MAX(CASE WHEN o.Measure = 'ELECDUR_CALC_MEAN' THEN o.Measure_Value_Num END), 1)
         AS Mean_Elective_Wait_Days
 
 FROM HES.vw_Other o
 WHERE o.Category = 'MAINSPEF'
+  AND o.Code <> '&'
 GROUP BY o.Code
-HAVING SUM(CASE WHEN o.Measure = 'FCE_SUM' THEN o.Measure_Value ELSE 0 END) > 0
+HAVING SUM(CASE WHEN o.Measure = 'FCE_SUM' THEN o.Measure_Value_Num ELSE 0 END) > 0
 ORDER BY Total_FCEs DESC;
+-- 300 General Internal Medicine: 3,265,887 FCEs, 1,731,795 emergency FAEs, 2.65 bed days per FCE
+-- 430 Geriatric Medicine: 1,111,302 FCEs, 5.89 bed days per FCE
 ```
 
 ---
@@ -1495,147 +1522,127 @@ ORDER BY Total_FCEs DESC;
 
 ```sql
 /* ============================================================================
-   BLOCK 21 — PROVIDER BENCHMARKING (590 NHS organisations)
+   BLOCK 21 — PROVIDER BENCHMARKING SCORECARD
    ============================================================================
-   Purpose  : Produces the bubble scatter chart data for all 590 providers.
-              X = Bed Days per FCE (proxy for LOS), Y = Emergency Rate %,
-              Size = FCE volume. Classifies each provider into one of four
-              performance quadrants for investigation or good practice spread.
+   Purpose  : One row per provider with bed days per FCE and emergency rate,
+              placed in a quadrant against the England figures. Use it to
+              choose providers to look at more closely, not to judge them:
+              case mix (for example specialist or independent providers)
+              explains much of the variation.
 
-   Insight  : Providers in the 'High LOS + High Emergency' quadrant are under
-              maximum reactive pressure — they typically have poor elective
-              recovery rates and the longest waits. The 'Efficient + Elective'
-              quadrant providers are the exemplars for good practice benchmarking.
+   Note     : 573 providers have a published FCE count (16 are suppressed).
+              England thresholds are read from the England rows, not typed in.
 
-   Power BI report : Report 06 — Provider Benchmarking
-   Filter note     : Use IS_PROVIDER = 1 to prevent national/regional rows
-                     from contaminating provider-level analysis.
+   Power BI page : Provider Benchmarking and Outliers
    ============================================================================ */
 
-SELECT
-    ORG_CODE                                                         AS Provider_Code,
-    ORG_DESCRIPTION                                                  AS Provider_Name,
-
-    -- Volume
-    SUM(CASE WHEN MEASURE = 'FCE_SUM'           THEN MEASURE_VALUE_NUM ELSE 0 END) AS Total_FCEs,
-    SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END) AS Emergency_FAEs,
-    SUM(CASE WHEN MEASURE = 'FCE_BED_DAYS'      THEN MEASURE_VALUE_NUM ELSE 0 END) AS Total_Bed_Days,
-    SUM(CASE WHEN MEASURE = 'FCE_DAY'           THEN MEASURE_VALUE_NUM ELSE 0 END) AS Day_Case_FCEs,
-
-    -- Key efficiency ratios
-    ROUND(
+WITH England AS (
+    SELECT
+        SUM(CASE WHEN MEASURE = 'FCE_BED_DAYS' THEN MEASURE_VALUE_NUM ELSE 0 END) /
+        NULLIF(SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0)       AS Eng_BD_per_FCE,  -- 2.14
         SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END) * 100.0 /
-        NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM'    THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    1) AS Emergency_Rate_Pct,
-
-    ROUND(
-        SUM(CASE WHEN MEASURE = 'FCE_DAY' THEN MEASURE_VALUE_NUM ELSE 0 END) * 100.0 /
-        NULLIF(SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    1) AS Day_Case_Rate_Pct,
-
-    ROUND(
-        SUM(CASE WHEN MEASURE = 'FCE_BED_DAYS' THEN MEASURE_VALUE_NUM ELSE 0 END) /
-        NULLIF(SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    2) AS Bed_Days_per_FCE,
-
-    -- Variance from England mean LOS (2.14 bed days per FCE)
-    ROUND(
-        SUM(CASE WHEN MEASURE = 'FCE_BED_DAYS' THEN MEASURE_VALUE_NUM ELSE 0 END) /
-        NULLIF(SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0) - 2.14,
-    2) AS LOS_Variance_From_National_Mean,
-
-    -- Provider quadrant: England means used as thresholds
-    -- LOS threshold: 2.14 bed days/FCE | Emergency threshold: 35.8%
+        NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0)       AS Eng_Emerg_Pct    -- 35.8
+    FROM HES.vw_Planning
+    WHERE IS_ENGLAND = 1 AND REPORTING_PERIOD = 2425
+),
+Providers AS (
+    SELECT
+        ORG_CODE                                                         AS Provider_Code,
+        ORG_DESCRIPTION                                                  AS Provider_Name,
+        SUM(CASE WHEN MEASURE = 'FCE_SUM'           THEN MEASURE_VALUE_NUM END) AS Total_FCEs,
+        SUM(CASE WHEN MEASURE = 'FAE_SUM'           THEN MEASURE_VALUE_NUM END) AS Total_FAEs,
+        SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM' THEN MEASURE_VALUE_NUM END) AS Emergency_FAEs,
+        SUM(CASE WHEN MEASURE = 'FCE_BED_DAYS'      THEN MEASURE_VALUE_NUM END) AS Total_Bed_Days,
+        SUM(CASE WHEN MEASURE = 'FCE_DAY'           THEN MEASURE_VALUE_NUM END) AS Day_Case_FCEs
+    FROM HES.vw_Planning
+    WHERE IS_PROVIDER = 1
+      AND REPORTING_PERIOD = 2425
+    GROUP BY ORG_CODE, ORG_DESCRIPTION
+),
+Scored AS (
+    SELECT
+        p.*,
+        ROUND(p.Emergency_FAEs * 100.0 / NULLIF(p.Total_FAEs, 0), 1)   AS Emergency_Rate_Pct,
+        ROUND(p.Day_Case_FCEs  * 100.0 / NULLIF(p.Total_FCEs, 0), 1)   AS Day_Case_Rate_Pct,
+        ROUND(p.Total_Bed_Days * 1.0   / NULLIF(p.Total_FCEs, 0), 2)   AS Bed_Days_per_FCE,
+        e.Eng_BD_per_FCE,
+        e.Eng_Emerg_Pct
+    FROM Providers p
+    CROSS JOIN England e
+    WHERE p.Total_FCEs IS NOT NULL       -- published FCE count (573 providers)
+)
+SELECT
+    Provider_Code,
+    Provider_Name,
+    Total_FCEs,
+    Emergency_FAEs,
+    Total_Bed_Days,
+    Day_Case_FCEs,
+    Emergency_Rate_Pct,
+    Day_Case_Rate_Pct,
+    Bed_Days_per_FCE,
+    ROUND(Bed_Days_per_FCE - Eng_BD_per_FCE, 2)                      AS Bed_Days_per_FCE_vs_England,
     CASE
-        WHEN SUM(CASE WHEN MEASURE = 'FCE_BED_DAYS' THEN MEASURE_VALUE_NUM ELSE 0 END) /
-             NULLIF(SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0) > 2.14
-         AND SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END) * 100.0 /
-             NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0) > 35.8
-        THEN 'Q1: High LOS + High Emergency (Review)'
-        WHEN SUM(CASE WHEN MEASURE = 'FCE_BED_DAYS' THEN MEASURE_VALUE_NUM ELSE 0 END) /
-             NULLIF(SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0) <= 2.14
-         AND SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END) * 100.0 /
-             NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0) <= 35.8
-        THEN 'Q4: Low LOS + Low Emergency (Exemplar)'
-        WHEN SUM(CASE WHEN MEASURE = 'FCE_BED_DAYS' THEN MEASURE_VALUE_NUM ELSE 0 END) /
-             NULLIF(SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0) > 2.14
-        THEN 'Q2: High LOS + Low Emergency'
-        ELSE 'Q3: Low LOS + High Emergency'
-    END AS Provider_Performance_Quadrant
-
-FROM HES.vw_Planning
-WHERE IS_PROVIDER = 1
-  AND REPORTING_PERIOD = 2425
-GROUP BY ORG_CODE, ORG_DESCRIPTION
-HAVING SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END) > 0
+        WHEN Bed_Days_per_FCE IS NULL OR Emergency_Rate_Pct IS NULL
+            THEN 'Not classified (suppressed values)'
+        WHEN Bed_Days_per_FCE >  Eng_BD_per_FCE AND Emergency_Rate_Pct >  Eng_Emerg_Pct
+            THEN 'Q1: High bed days + high emergency'
+        WHEN Bed_Days_per_FCE >  Eng_BD_per_FCE
+            THEN 'Q2: High bed days + low emergency'
+        WHEN Emergency_Rate_Pct > Eng_Emerg_Pct
+            THEN 'Q3: Low bed days + high emergency'
+        ELSE     'Q4: Low bed days + low emergency'
+    END                                                              AS Provider_Quadrant
+FROM Scored
 ORDER BY Total_FCEs DESC;
+-- 573 rows. Largest: University Hospitals Birmingham (RRK-X, 462,875 FCEs)
 ```
 
 ---
 
-## 22 — Advanced Composite KPIs
+## 22 — Composite KPIs
 
 ```sql
 /* ============================================================================
-   BLOCK 22 — ADVANCED COMPOSITE KPIs (Power BI Folder 07 — all 6 measures)
+   BLOCK 22 — COMPOSITE KPIs IN ONE QUERY
    ============================================================================
-   Purpose  : Calculates all six Advanced KPI measures in a single query.
-              These are the most analytically sophisticated indicators in the
-              model — each composite metric is designed to surface system-level
-              insights not visible from individual raw measures.
+   Purpose  : Ratio KPIs for England in a single row, for a scorecard.
 
-   Insight  : Together these 6 KPIs tell the complete NHS performance story:
-              - 0.47 FCEs/bed day confirms bed throughput is below optimal
-              - 29.3 emergency index confirms sustained reactive pressure
-              - 2.78 elective demand ratio confirms structural undercapacity
-              - 0.151 severity score shows severe waits aren't yet dominant
-              - SES figures underpin the NHS Outcomes Framework reports
-
-   Power BI folder : 07 Advanced KPIs
+   Values   : FCEs per bed day 0.466 · emergency FAEs per 100 FCEs 29.3 ·
+              waiting list to planned ratio 2.78 · long-wait severity score
+              0.181 (same formula as Block 6) · zero bed day spells:
+              elective 220,081, emergency 2,430,157.
+              None of these has a national target; use them to compare
+              organisations or years.
    ============================================================================ */
 
 WITH BaseMetrics AS (
     SELECT
         SUM(CASE WHEN MEASURE = 'FCE_SUM'            THEN MEASURE_VALUE_NUM ELSE 0 END) AS FCEs,
-        SUM(CASE WHEN MEASURE = 'FAE_SUM'            THEN MEASURE_VALUE_NUM ELSE 0 END) AS FAEs,
         SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM'  THEN MEASURE_VALUE_NUM ELSE 0 END) AS Emergency,
         SUM(CASE WHEN MEASURE = 'FAE_WAITLIST_SUM'   THEN MEASURE_VALUE_NUM ELSE 0 END) AS WaitList,
         SUM(CASE WHEN MEASURE = 'FAE_PLANNED_SUM'    THEN MEASURE_VALUE_NUM ELSE 0 END) AS Planned,
         SUM(CASE WHEN MEASURE = 'FCE_BED_DAYS'       THEN MEASURE_VALUE_NUM ELSE 0 END) AS BedDays,
-        SUM(CASE WHEN MEASURE = 'MONTHS6_9_Sum'      THEN MEASURE_VALUE_NUM ELSE 0 END) AS M6_9,
-        SUM(CASE WHEN MEASURE = 'MONTHS9_12_Sum'     THEN MEASURE_VALUE_NUM ELSE 0 END) AS M9_12,
+        SUM(CASE WHEN MEASURE IN ('UNDER_1MONTH_Sum','MONTHS1_2_Sum','MONTHS2_3_Sum','MONTHS3_6_Sum',
+                                  'MONTHS6_9_Sum','MONTHS9_12_Sum','MONTHS12_18_Sum','MONTHS18_ABOVE_Sum')
+                 THEN MEASURE_VALUE_NUM ELSE 0 END)                                    AS RecordedWait,
+        SUM(CASE WHEN MEASURE IN ('MONTHS6_9_Sum','MONTHS9_12_Sum')
+                 THEN MEASURE_VALUE_NUM ELSE 0 END)                                    AS M6_12,
         SUM(CASE WHEN MEASURE = 'MONTHS12_18_Sum'    THEN MEASURE_VALUE_NUM ELSE 0 END) AS M12_18,
         SUM(CASE WHEN MEASURE = 'MONTHS18_ABOVE_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END) AS M18_Plus,
-        SUM(CASE WHEN MEASURE = 'SES_ELECTIVE_NDC_ZEPIDUR'   THEN MEASURE_VALUE_NUM ELSE 0 END) AS SES_E,
-        SUM(CASE WHEN MEASURE = 'SES_EMERGENCY_NDC_ZEPIDUR'  THEN MEASURE_VALUE_NUM ELSE 0 END) AS SES_Emg
+        SUM(CASE WHEN MEASURE = 'SES_ELECTIVE_NDC_ZEPIDUR'  THEN MEASURE_VALUE_NUM ELSE 0 END) AS SES_Elective,
+        SUM(CASE WHEN MEASURE = 'SES_EMERGENCY_NDC_ZEPIDUR' THEN MEASURE_VALUE_NUM ELSE 0 END) AS SES_Emergency
     FROM HES.vw_Planning
     WHERE IS_ENGLAND = 1 AND REPORTING_PERIOD = 2425
 )
 SELECT
-    -- KPI 1: FCEs per Bed Day — throughput efficiency (England: 0.47)
-    -- Interpretation: <0.5 = capacity constrained, >0.7 = high throughput
-    ROUND(FCEs * 1.0 / NULLIF(BedDays, 0), 3)                       AS FCEs_per_Bed_Day,
-
-    -- KPI 2: Emergency Admission Index — emergencies per 100 FCEs (England: 29.3)
-    -- Benchmark: <20 = elective-focused, 20-35 = balanced, >35 = emergency-driven
-    ROUND(Emergency * 100.0 / NULLIF(FCEs, 0), 1)                   AS Emergency_Admission_Index,
-
-    -- KPI 3: Elective Demand Ratio — WL ÷ Planned (England: 2.78)
-    -- Interpretation: 2.78 = for every 1 planned admission, 2.78 come from WL
-    ROUND(WaitList * 1.0 / NULLIF(Planned, 0), 2)                   AS Elective_Demand_Ratio,
-
-    -- KPI 4: Backlog Severity Score (England: 0.151)
-    -- Formula: (18m+×3) + (12-18m×2) + (6-12m×1) ÷ total waiting list
-    -- Interpretation: higher = more severe long-wait concentration
-    ROUND(
-        ((M18_Plus * 3) + (M12_18 * 2) + ((M6_9 + M9_12) * 1)) * 1.0 /
-        NULLIF(WaitList, 0),
-    3)                                                               AS Backlog_Severity_Score,
-
-    -- KPI 5 & 6: SES Spell proxy indicators (NHS Outcomes Framework)
-    SES_E                                                            AS SES_Elective_Spells,
-    SES_Emg                                                          AS SES_Emergency_Spells
-
+    ROUND(FCEs * 1.0 / NULLIF(BedDays, 0), 3)                       AS FCEs_per_Bed_Day,            -- 0.466
+    ROUND(Emergency * 100.0 / NULLIF(FCEs, 0), 1)                   AS Emergency_per_100_FCEs,      -- 29.3
+    ROUND(WaitList * 1.0 / NULLIF(Planned, 0), 2)                   AS WaitingList_to_Planned_Ratio, -- 2.78
+    ROUND((M18_Plus * 3 + M12_18 * 2 + M6_12) * 1.0 / NULLIF(RecordedWait, 0), 3)
+                                                                     AS Long_Wait_Severity_Score,    -- 0.181
+    SES_Elective                                                     AS Zero_Bed_Day_Elective_Spells,  -- 220,081
+    SES_Emergency                                                    AS Zero_Bed_Day_Emergency_Spells  -- 2,430,157
 FROM BaseMetrics;
 ```
 
@@ -1645,22 +1652,25 @@ FROM BaseMetrics;
 
 ```sql
 /* ============================================================================
-   BLOCK 23 — DEPRIVATION FCE UPLIFT % BY DECILE
+   BLOCK 23 — FCE UPLIFT BY DECILE AGAINST THE LEAST DEPRIVED
    ============================================================================
-   Purpose  : Shows how much higher FCE demand is in each decile compared to the
-              least deprived baseline. Quantifies the cost of inequality in FCEs.
+   Purpose  : How many more FCEs each decile has than the least deprived
+              decile, with a running total.
 
-   Insight  : 27.8% more FCEs in the most deprived vs least deprived decile.
-              If deprivation were eliminated and all deciles matched the least
-              deprived, it would reduce national FCE volume by ~2.2M annually —
-              equivalent to the entire FCE output of two large teaching hospitals.
+   Insight  : The most deprived decile has 27.8% more FCEs than the least
+              deprived. The nine other deciles together have 2.68M more FCEs
+              than they would at the least deprived decile's level. Crude
+              counts, not age-standardised, so part of the gap reflects age
+              structure rather than deprivation.
+
+   Power BI measure : Deprivation FCE Uplift %
    ============================================================================ */
 
 WITH DecileBase AS (
     SELECT
         Code,
         IMD_SORT_ORDER,
-        SUM(CASE WHEN Measure = 'FCE_SUM' THEN Measure_Value ELSE 0 END) AS FCEs
+        SUM(CASE WHEN Measure = 'FCE_SUM' THEN Measure_Value_Num ELSE 0 END) AS FCEs
     FROM HES.vw_Other
     WHERE Category = 'IMD_Decile' AND IMD_SORT_ORDER < 99
     GROUP BY Code, IMD_SORT_ORDER
@@ -1668,25 +1678,19 @@ WITH DecileBase AS (
 LeastDeprivedBaseline AS (
     SELECT FCEs AS Baseline_FCEs
     FROM DecileBase
-    WHERE IMD_SORT_ORDER = 10            -- Least deprived = reference baseline
+    WHERE IMD_SORT_ORDER = 10
 )
 SELECT
     d.Code                               AS IMD_Decile,
     d.IMD_SORT_ORDER,
     d.FCEs,
     b.Baseline_FCEs,
-
-    -- FCE excess above least deprived baseline
-    d.FCEs - b.Baseline_FCEs             AS Excess_FCEs_vs_Baseline,
-
-    -- Uplift %: how much higher is this decile vs least deprived?
+    d.FCEs - b.Baseline_FCEs             AS Excess_FCEs_vs_Least_Deprived,
     ROUND((d.FCEs - b.Baseline_FCEs) * 100.0 / NULLIF(b.Baseline_FCEs, 0), 1)
-        AS FCE_Uplift_Pct,               -- Most deprived: 27.8%
-
-    -- Cumulative excess FCEs across all deciles vs baseline
-    SUM(d.FCEs - b.Baseline_FCEs) OVER (ORDER BY d.IMD_SORT_ORDER)
-        AS Cumulative_Excess_FCEs
-
+        AS FCE_Uplift_Pct,               -- most deprived 27.8
+    SUM(d.FCEs - b.Baseline_FCEs) OVER (ORDER BY d.IMD_SORT_ORDER
+                                        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+        AS Cumulative_Excess_FCEs        -- 2,679,497 at decile 10
 FROM DecileBase d
 CROSS JOIN LeastDeprivedBaseline b
 ORDER BY d.IMD_SORT_ORDER;
@@ -1694,52 +1698,43 @@ ORDER BY d.IMD_SORT_ORDER;
 
 ---
 
-## 24 — LOS Distribution Analysis
+## 24 — Length of Stay Analysis
 
 ```sql
 /* ============================================================================
-   BLOCK 24 — LENGTH OF STAY DISTRIBUTION ANALYSIS
+   BLOCK 24 — LENGTH OF STAY ANALYSIS
    ============================================================================
-   Purpose  : Analyses the extreme right-skew of the LOS distribution.
-              Mean (4.69 days) vs Median (1 day) ratio of 4.69× is one of the
-              most diagnostically important statistical features of the dataset.
+   Purpose  : The skew in length of stay, and bed days per overnight FCE.
 
-   Insight  : The extreme skew means average LOS is a misleading operational
-              metric. Median LOS of 1 day reflects the large day-case and
-              short-stay elective cohort. Mean is driven by a small number
-              of very long-stay medical patients in emergency beds.
-              Improving day case rate would reduce MEAN far more than MEDIAN.
+   Insight  : Mean length of stay 4.69 days vs median 1 day. Day cases have
+              no overnight stay, so all 48.4M bed days belong to the 13.9M
+              ordinary (overnight) FCEs: 3.48 bed days each. Report the median
+              with the mean, because a minority of long stays sets the mean.
+
+   Power BI measures : Mean Length of Stay (Days), Bed Days per FCE
    ============================================================================ */
 
 SELECT
     MAX(CASE WHEN MEASURE = 'SPELDUR_CALC_Mean'   THEN MEASURE_VALUE_NUM END)
-        AS Mean_LOS_Days,                -- England: 4.69 days
+        AS Mean_LOS_Days,                -- 4.69
 
     MAX(CASE WHEN MEASURE = 'SPELDUR_CALC_Median' THEN MEASURE_VALUE_NUM END)
-        AS Median_LOS_Days,              -- England: 1 day
+        AS Median_LOS_Days,              -- 1
 
-    -- LOS skew ratio: 4.69 means extreme right-skew from long-stay outliers
     ROUND(
         MAX(CASE WHEN MEASURE = 'SPELDUR_CALC_Mean'   THEN MEASURE_VALUE_NUM END) /
         NULLIF(MAX(CASE WHEN MEASURE = 'SPELDUR_CALC_Median' THEN MEASURE_VALUE_NUM END), 0),
-    2) AS LOS_Mean_Median_Ratio,         -- 4.69×
+    2) AS LOS_Mean_Median_Ratio,         -- 4.69
 
-    -- Bed days per FCE: England 2.14
     ROUND(
         SUM(CASE WHEN MEASURE = 'FCE_BED_DAYS' THEN MEASURE_VALUE_NUM ELSE 0 END) /
         NULLIF(SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    2) AS Bed_Days_per_FCE,
+    2) AS Bed_Days_per_FCE,              -- 2.14 (all FCEs)
 
-    -- Estimate of bed days consumed by day cases (LOS = 0.5 proxy)
     ROUND(
-        SUM(CASE WHEN MEASURE = 'FCE_DAY' THEN MEASURE_VALUE_NUM ELSE 0 END) * 0.5,
-    0) AS Estimated_Day_Case_Bed_Days,
-
-    -- Estimated overnight bed days (total - day case estimate)
-    ROUND(
-        SUM(CASE WHEN MEASURE = 'FCE_BED_DAYS' THEN MEASURE_VALUE_NUM ELSE 0 END) -
-        SUM(CASE WHEN MEASURE = 'FCE_DAY'      THEN MEASURE_VALUE_NUM ELSE 0 END) * 0.5,
-    0) AS Estimated_Overnight_Bed_Days
+        SUM(CASE WHEN MEASURE = 'FCE_BED_DAYS' THEN MEASURE_VALUE_NUM ELSE 0 END) /
+        NULLIF(SUM(CASE WHEN MEASURE = 'FCE_ORDINARY' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
+    2) AS Bed_Days_per_Ordinary_FCE      -- 3.48 (overnight FCEs only)
 
 FROM HES.vw_Planning
 WHERE IS_ENGLAND = 1
@@ -1748,94 +1743,89 @@ WHERE IS_ENGLAND = 1
 
 ---
 
-## 25 — Day Case Opportunity Analysis
+## 25 — Day Case Sensitivity
 
 ```sql
 /* ============================================================================
-   BLOCK 25 — DAY CASE OPPORTUNITY — THE 80% TARGET GAP
+   BLOCK 25 — DAY CASE SENSITIVITY (SQL only; not a model measure)
    ============================================================================
-   Purpose  : Quantifies the scale of the day case conversion opportunity.
-              Models bed day savings at various intermediate targets between
-              38.4% (current) and 80% (NHS target).
+   Purpose  : Illustrates how many bed days would be released if more FCEs
+              were day cases.
 
-   Insight  : England's day case rate of 38.4% vs 80% NHS target represents
-              the single largest untapped efficiency lever. A 10-point improvement
-              from 38.4% to 48.4% would convert 2.25M overnight stays to day
-              cases, releasing approximately 8.4M bed days annually.
-
-   Power BI measure : Day Case Rate %
+   Caveat   : The 38.4% day case rate covers all FCEs, including emergencies
+              and medical admissions that cannot be day cases. There is no
+              all-FCE day case target, and procedure-level targets such as
+              80% or 85% for specific operations do not apply to it. Each
+              converted FCE is assumed to save the national average of 3.48
+              bed days per ordinary FCE. Real conversions are short-stay
+              cases that save less, so treat the results as upper bounds.
    ============================================================================ */
 
-DECLARE @Current_FCEs     BIGINT  = 22555615;
-DECLARE @Current_DayCase  BIGINT  = 8661338;
-DECLARE @Avg_LOS_Nights   DECIMAL(5,2) = 4.0;   -- Conservative overnight LOS
-
+WITH Base AS (
+    SELECT
+        SUM(CASE WHEN MEASURE = 'FCE_SUM'      THEN MEASURE_VALUE_NUM ELSE 0 END) AS FCEs,
+        SUM(CASE WHEN MEASURE = 'FCE_DAY'      THEN MEASURE_VALUE_NUM ELSE 0 END) AS DayCases,
+        SUM(CASE WHEN MEASURE = 'FCE_ORDINARY' THEN MEASURE_VALUE_NUM ELSE 0 END) AS Ordinary,
+        SUM(CASE WHEN MEASURE = 'FCE_BED_DAYS' THEN MEASURE_VALUE_NUM ELSE 0 END) AS BedDays
+    FROM HES.vw_Planning
+    WHERE IS_ENGLAND = 1 AND REPORTING_PERIOD = 2425
+),
+Scenarios AS (
+    SELECT Extra_Points
+    FROM (VALUES (1), (2), (5), (10)) AS s(Extra_Points)
+)
 SELECT
-    Scenario,
-    Target_Day_Case_Pct,
-    ROUND(@Current_FCEs * Target_Day_Case_Pct / 100.0, 0)           AS Target_Day_Case_FCEs,
-    ROUND(@Current_FCEs * Target_Day_Case_Pct / 100.0 - @Current_DayCase, 0)
-                                                                     AS Additional_Day_Cases,
-    -- Bed days released: each converted overnight → day case saves ~avg LOS nights
-    ROUND((@Current_FCEs * Target_Day_Case_Pct / 100.0 - @Current_DayCase) * @Avg_LOS_Nights, 0)
-                                                                     AS Estimated_Bed_Days_Released,
-    -- Number of 500-bed hospitals equivalent (250 beds × 365 days)
-    ROUND((@Current_FCEs * Target_Day_Case_Pct / 100.0 - @Current_DayCase)
-          * @Avg_LOS_Nights / (500 * 365), 1)                        AS Equivalent_500_Bed_Hospitals
-
-FROM (VALUES
-    ('Current state',             38.4),
-    ('Interim target: 50%',       50.0),
-    ('Interim target: 60%',       60.0),
-    ('Interim target: 70%',       70.0),
-    ('NHS target: 80%',           80.0),
-    ('Best practice: 85%',        85.0)
-) AS Targets(Scenario, Target_Day_Case_Pct)
-ORDER BY Target_Day_Case_Pct;
+    s.Extra_Points                                                   AS Extra_Day_Case_Points,
+    ROUND(b.DayCases * 100.0 / b.FCEs + s.Extra_Points, 1)           AS Scenario_Day_Case_Rate_Pct,
+    ROUND(b.FCEs * s.Extra_Points / 100.0, 0)                        AS FCEs_Converted,
+    ROUND(b.FCEs * s.Extra_Points / 100.0 * (b.BedDays / b.Ordinary), 0)
+                                                                     AS Bed_Days_Released_Upper_Bound,
+    -- Equivalent beds at 100% occupancy all year
+    ROUND(b.FCEs * s.Extra_Points / 100.0 * (b.BedDays / b.Ordinary) / 365, 0)
+                                                                     AS Equivalent_Beds
+FROM Base b
+CROSS JOIN Scenarios s
+ORDER BY s.Extra_Points;
+-- +1 point: 225,556 FCEs, up to 785,000 bed days (about 2,150 beds)
 ```
 
 ---
 
-## 26 — Mental Health Under-Representation
+## 26 — Mental Health in HES APC
 
 ```sql
 /* ============================================================================
-   BLOCK 26 — MENTAL HEALTH INPATIENT DEMAND ANALYSIS
+   BLOCK 26 — MENTAL HEALTH ADMISSIONS IN HES ADMITTED PATIENT CARE
    ============================================================================
-   Purpose  : Quantifies the structural invisibility of mental health in HES
-              acute admitted patient care data and contextualises the data gap.
+   Purpose  : Shows how small mental health is in this dataset, and why.
 
-   Insight  : 135,157 FAEs under F00-F99 = 0.7% of all admissions.
-              NHS Mental Health Trusts are largely outside HES acute APC data —
-              they report to the Mental Health Services Data Set (MHSDS).
-              Any system-level analysis using HES alone will dramatically
-              understate total mental health inpatient burden.
-              MHSDS supplementary data is required for complete analysis.
+   Insight  : 135,157 FAEs with a primary diagnosis in F00-F99 (0.73% of all
+              admissions). Most NHS mental health inpatient activity is
+              reported to the Mental Health Services Data Set (MHSDS), not HES
+              APC, so this is a coverage gap, not the true level of need.
+              Neoplasms have 18.6 times as many HES admissions.
+
+   Power BI measure : Mental Health Admissions (F00-F99)
    ============================================================================ */
 
 SELECT
-    -- Mental health admissions from HES acute APC
     SUM(CASE WHEN MEASURE = 'F00_F99' THEN MEASURE_VALUE_NUM ELSE 0 END)
         AS Mental_Health_FAEs,           -- 135,157
 
-    -- As % of all admissions — 0.7% (structural undercount, not true prevalence)
     ROUND(
         SUM(CASE WHEN MEASURE = 'F00_F99' THEN MEASURE_VALUE_NUM ELSE 0 END) * 100.0 /
         NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    2) AS Mental_Health_Pct_Of_FAEs,     -- 0.73% — structural undercount
+    2) AS Mental_Health_Pct_Of_FAEs,     -- 0.73
 
-    -- Compare to cancer for scale context
     SUM(CASE WHEN MEASURE = 'C00_D48' THEN MEASURE_VALUE_NUM ELSE 0 END)
-        AS Cancer_FAEs,                  -- 2,517,314
+        AS Neoplasm_FAEs,                -- 2,517,314
 
-    -- Mental health as ratio to cancer volume
     ROUND(
         SUM(CASE WHEN MEASURE = 'C00_D48' THEN MEASURE_VALUE_NUM ELSE 0 END) * 1.0 /
         NULLIF(SUM(CASE WHEN MEASURE = 'F00_F99' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    0) AS Cancer_to_MH_Ratio,           -- ~18.6× — cancer has 18.6× more HES admissions
+    1) AS Neoplasm_to_MH_Ratio,          -- 18.6
 
-    -- Data gap note — these counts exist in MHSDS, not HES
-    'See NHS MHSDS: https://digital.nhs.uk/data-and-information/data-collections-and-data-sets/data-sets/mental-health-services-data-set'
+    'See MHSDS: https://digital.nhs.uk/data-and-information/data-collections-and-data-sets/data-sets/mental-health-services-data-set'
         AS Data_Source_For_Full_MH_Picture
 
 FROM HES.vw_Planning
@@ -1845,64 +1835,49 @@ WHERE IS_ENGLAND = 1
 
 ---
 
-## 27 — Elderly Population Demand
+## 27 — Patients Aged 75+
 
 ```sql
 /* ============================================================================
-   BLOCK 27 — ELDERLY POPULATION DEMAND (75+ ANALYSIS)
+   BLOCK 27 — PATIENTS AGED 75+
    ============================================================================
-   Purpose  : Quantifies the scale and intensity of elderly patient demand.
-              Identifies which age bands within the 75+ cohort contribute most
-              to bed day consumption.
+   Purpose  : Scale of activity for patients aged 75 and over.
 
-   Insight  : 6,211,987 FCEs (27.5%) for patients aged 75+. This cohort has
-              significantly longer LOS than younger cohorts, meaning their share
-              of bed days substantially exceeds their share of FCEs.
-              The 75–79 band alone (2,276,417 FCEs) is the single largest
-              individual age cohort. With ageing demographics, this will worsen.
+   Insight  : 6,211,987 FCEs (27.5%) are for patients aged 75+. The 75–79
+              band (2,276,417) is the largest single age band. The planning
+              file has no bed days or length of stay by age, so it cannot
+              show this group's share of bed days.
 
-   Power BI measures : Elderly FCEs 75 Plus, Elderly % of FCEs
+   Power BI measures : FCEs Aged 75 Plus, FCEs Aged 75 Plus %,
+                       FCEs Under 16, FCEs Aged 16 to 64
    ============================================================================ */
 
 SELECT
-    -- Elderly 75+ total
     SUM(CASE WHEN MEASURE IN ('Age_75_79_Sum','Age_80_84_Sum',
-                               'Age_85_89_Sum','Age_90_Over_Sum')
-             THEN MEASURE_VALUE_NUM ELSE 0 END)                      AS Elderly_FCEs_75_Plus,
+                              'Age_85_89_Sum','Age_90_Over_Sum')
+             THEN MEASURE_VALUE_NUM ELSE 0 END)                      AS FCEs_75_Plus,     -- 6,211,987
 
-    -- Individual 75+ bands
-    SUM(CASE WHEN MEASURE = 'Age_75_79_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END)
-        AS FCEs_75_to_79,                -- 2,276,417 ← LARGEST SINGLE BAND
+    SUM(CASE WHEN MEASURE = 'Age_75_79_Sum'   THEN MEASURE_VALUE_NUM ELSE 0 END) AS FCEs_75_to_79,   -- 2,276,417
+    SUM(CASE WHEN MEASURE = 'Age_80_84_Sum'   THEN MEASURE_VALUE_NUM ELSE 0 END) AS FCEs_80_to_84,   -- 1,803,549
+    SUM(CASE WHEN MEASURE = 'Age_85_89_Sum'   THEN MEASURE_VALUE_NUM ELSE 0 END) AS FCEs_85_to_89,   -- 1,322,476
+    SUM(CASE WHEN MEASURE = 'Age_90_Over_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END) AS FCEs_90_Plus,    -- 809,545
 
-    SUM(CASE WHEN MEASURE = 'Age_80_84_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END)
-        AS FCEs_80_to_84,
-
-    SUM(CASE WHEN MEASURE = 'Age_85_89_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END)
-        AS FCEs_85_to_89,
-
-    SUM(CASE WHEN MEASURE = 'Age_90_Over_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END)
-        AS FCEs_90_Plus,
-
-    -- Under-75 for comparison
-    SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END) -
-    SUM(CASE WHEN MEASURE IN ('Age_75_79_Sum','Age_80_84_Sum',
-                               'Age_85_89_Sum','Age_90_Over_Sum')
-             THEN MEASURE_VALUE_NUM ELSE 0 END)                      AS Under_75_FCEs,
-
-    -- Elderly % of total FCEs
     ROUND(
         SUM(CASE WHEN MEASURE IN ('Age_75_79_Sum','Age_80_84_Sum',
-                                   'Age_85_89_Sum','Age_90_Over_Sum')
+                                  'Age_85_89_Sum','Age_90_Over_Sum')
                  THEN MEASURE_VALUE_NUM ELSE 0 END) * 100.0 /
         NULLIF(SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0),
-    1) AS Elderly_Pct_Of_FCEs,           -- 27.5%
+    1) AS Pct_75_Plus_Of_FCEs,           -- 27.5
 
-    -- Working age (16-64) for comparison
+    SUM(CASE WHEN MEASURE IN ('Age_0_Sum','Age_1_4_Sum','Age_5_9_Sum',
+                              'Age_10_14_Sum','Age_15_Sum')
+             THEN MEASURE_VALUE_NUM ELSE 0 END)                      AS FCEs_Under_16,    -- 2,051,973
+
     SUM(CASE WHEN MEASURE IN ('Age_16_Sum','Age_17_Sum','Age_18_Sum','Age_19_Sum',
-                               'Age_20_24_Sum','Age_25_29_Sum','Age_30_34_Sum',
-                               'Age_35_39_Sum','Age_40_44_Sum','Age_45_49_Sum',
-                               'Age_50_54_Sum','Age_55_59_Sum','Age_60_64_Sum')
-             THEN MEASURE_VALUE_NUM ELSE 0 END)                      AS Working_Age_FCEs
+                              'Age_20_24_Sum','Age_25_29_Sum','Age_30_34_Sum',
+                              'Age_35_39_Sum','Age_40_44_Sum','Age_45_49_Sum',
+                              'Age_50_54_Sum','Age_55_59_Sum','Age_60_64_Sum')
+             THEN MEASURE_VALUE_NUM ELSE 0 END)                      AS FCEs_16_to_64     -- 10,325,007
 
 FROM HES.vw_Planning
 WHERE IS_ENGLAND = 1
@@ -1917,54 +1892,44 @@ WHERE IS_ENGLAND = 1
 /* ============================================================================
    BLOCK 28 — YEAR-ON-YEAR TREND FRAMEWORK
    ============================================================================
-   Purpose  : Scaffolds multi-year comparison as additional NHS Digital annual
-              extracts are loaded. Currently returns FY2024/25 only.
-              Extend by loading additional years into dbo.HES_Planning with
-              REPORTING_PERIOD = 2324 (FY2023/24), 2223 (FY2022/23) etc.
+   Purpose  : Ready for more years of data. With only FY 2024/25 loaded it
+              returns one row, and the previous-year columns are NULL.
+              Load earlier years into dbo.HES_Planning with
+              REPORTING_PERIOD = 2324 (FY 2023/24), 2223 (FY 2022/23), etc.
+              Check that measure codes have not changed between releases.
 
-   Insight  : Run this quarterly as new data extracts are loaded.
-              Key trend to watch: Is Day Case Rate improving toward 80%?
-              Is the 18m+ backlog shrinking or growing?
-              Is the Emergency Rate stabilising or rising?
-
-   Usage    : BULK INSERT additional years as:
-              REPORTING_PERIOD 2324 = FY2023/24
-              REPORTING_PERIOD 2223 = FY2022/23
+   Questions to track : Is the day case rate changing? Are 18m+ waits
+              falling? Is the emergency rate stable?
    ============================================================================ */
 
+WITH Yearly AS (
+    SELECT
+        REPORTING_PERIOD,
+        MAX(NHS_FINANCIAL_YEAR)                                                      AS NHS_Financial_Year,
+        SUM(CASE WHEN MEASURE = 'FCE_SUM'            THEN MEASURE_VALUE_NUM ELSE 0 END) AS Total_FCEs,
+        SUM(CASE WHEN MEASURE = 'FAE_SUM'            THEN MEASURE_VALUE_NUM ELSE 0 END) AS Total_FAEs,
+        SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM'  THEN MEASURE_VALUE_NUM ELSE 0 END) AS Emergency_FAEs,
+        SUM(CASE WHEN MEASURE = 'FCE_DAY'            THEN MEASURE_VALUE_NUM ELSE 0 END) AS Day_Case_FCEs,
+        SUM(CASE WHEN MEASURE = 'MONTHS18_ABOVE_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END) AS Waited_18m_Plus,
+        MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Mean'  THEN MEASURE_VALUE_NUM END)        AS Mean_Elective_Wait_Days
+    FROM HES.vw_Planning
+    WHERE IS_ENGLAND = 1
+    GROUP BY REPORTING_PERIOD
+)
 SELECT
     REPORTING_PERIOD,
-    CONCAT('20', LEFT(CAST(REPORTING_PERIOD AS VARCHAR(4)), 2),
-           '/', RIGHT(CAST(REPORTING_PERIOD AS VARCHAR(4)), 2))      AS NHS_Financial_Year,
-
-    SUM(CASE WHEN MEASURE = 'FCE_SUM'            THEN MEASURE_VALUE_NUM ELSE 0 END) AS Total_FCEs,
-    SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM'  THEN MEASURE_VALUE_NUM ELSE 0 END) AS Emergency_FAEs,
-    SUM(CASE WHEN MEASURE = 'MONTHS18_ABOVE_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END) AS Wait_18m_Plus,
-
-    MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Mean'  THEN MEASURE_VALUE_NUM END)
-        AS Mean_Elective_Wait_Days,
-
-    ROUND(
-        SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END) * 100.0 /
-        NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0), 1)
-        AS Emergency_Rate_Pct,
-
-    ROUND(
-        SUM(CASE WHEN MEASURE = 'FCE_DAY' THEN MEASURE_VALUE_NUM ELSE 0 END) * 100.0 /
-        NULLIF(SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0), 1)
-        AS Day_Case_Rate_Pct,
-
-    -- Year-on-year FCE change (requires LAG once multi-year data is loaded)
-    LAG(SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END))
-        OVER (ORDER BY REPORTING_PERIOD) AS Prev_Year_FCEs,
-
-    SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END) -
-    LAG(SUM(CASE WHEN MEASURE = 'FCE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END))
-        OVER (ORDER BY REPORTING_PERIOD) AS YoY_FCE_Change
-
-FROM HES.vw_Planning
-WHERE IS_ENGLAND = 1
-GROUP BY REPORTING_PERIOD
+    NHS_Financial_Year,
+    Total_FCEs,
+    Emergency_FAEs,
+    Waited_18m_Plus,
+    ROUND(Mean_Elective_Wait_Days, 1)                                AS Mean_Elective_Wait_Days,
+    ROUND(Emergency_FAEs * 100.0 / NULLIF(Total_FAEs, 0), 1)         AS Emergency_Rate_Pct,
+    ROUND(Day_Case_FCEs  * 100.0 / NULLIF(Total_FCEs, 0), 1)         AS Day_Case_Rate_Pct,
+    LAG(Total_FCEs) OVER (ORDER BY REPORTING_PERIOD)                 AS Prev_Year_FCEs,
+    Total_FCEs - LAG(Total_FCEs) OVER (ORDER BY REPORTING_PERIOD)    AS YoY_FCE_Change,
+    ROUND((Total_FCEs - LAG(Total_FCEs) OVER (ORDER BY REPORTING_PERIOD)) * 100.0 /
+          NULLIF(LAG(Total_FCEs) OVER (ORDER BY REPORTING_PERIOD), 0), 1) AS YoY_FCE_Change_Pct
+FROM Yearly
 ORDER BY REPORTING_PERIOD;
 ```
 
@@ -1974,30 +1939,50 @@ ORDER BY REPORTING_PERIOD;
 
 ```sql
 /* ============================================================================
-   BLOCK 29 — DATA QUALITY ASSESSMENT ACROSS ALL TABLES
+   BLOCK 29 — DATA QUALITY ASSESSMENT ACROSS THE FOUR TABLES
    ============================================================================
-   Purpose  : Produces a comprehensive data quality scorecard.
-              Checks suppression rates, null values, and row counts.
-              Used to validate the data before publishing to Power BI Service.
+   Purpose  : Row counts, suppressed cells, empty cells and other
+              non-numeric values for each raw table. Run it after every load,
+              before refreshing Power BI.
 
-   Insight  : Key risks identified:
-              (1) 13% ethnicity missing rate — CORE20PLUS5 compliance risk
-              (2) ~15% suppression in provider table — provider analysis limited
-              (3) proc/diag/pla suppressed values now NULL — resolved in staging
+   Expected : Planning 66,323 rows, 5,231 suppressed (7.89%)
+              Other      27,969 rows, 0 suppressed
+              Procedures 369,250 rows, 143 suppressed (0.04%)
+              Diagnoses  508,002 rows, 433 suppressed (0.09%), 154 empty
+                         (IMD decile attributes; they load as NULL)
+              Other non-numeric values: 0 in every table.
+              Not covered here: ethnicity not stated (13.0%, Block 13) and the
+              provider tab's ~7% suppression (1,832 of 25,671 cells), which the
+              Power BI model reports.
+
+   Power BI measures : Planning Rows, Suppressed Values, Suppression Rate %,
+                       Breakdown / Procedure / Diagnosis Suppression Rate %
    ============================================================================ */
 
--- Suppression and completeness check across all five tables
 SELECT
     'HES_Planning'                                                   AS Table_Name,
     COUNT(*)                                                         AS Total_Rows,
-    SUM(CASE WHEN MEASURE_VALUE = '*' THEN 1 ELSE 0 END)            AS Suppressed_Cells,
+    SUM(CASE WHEN MEASURE_VALUE = '*' THEN 1 ELSE 0 END)             AS Suppressed_Cells,
     ROUND(SUM(CASE WHEN MEASURE_VALUE = '*' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2)
-        AS Suppression_Rate_Pct,
-    SUM(CASE WHEN MEASURE_VALUE IS NULL AND MEASURE_VALUE <> '*' THEN 1 ELSE 0 END)
-        AS True_Nulls,
-    COUNT(DISTINCT ORG_LEVEL)                                        AS Distinct_Org_Levels,
+                                                                     AS Suppression_Rate_Pct,
+    SUM(CASE WHEN MEASURE_VALUE IS NULL OR LTRIM(RTRIM(MEASURE_VALUE)) = '' THEN 1 ELSE 0 END)
+                                                                     AS Empty_Cells,
+    SUM(CASE WHEN MEASURE_VALUE <> '*' AND TRY_CAST(MEASURE_VALUE AS DECIMAL(18,4)) IS NULL
+             THEN 1 ELSE 0 END)                                      AS Other_Non_Numeric,
     COUNT(DISTINCT MEASURE)                                          AS Distinct_Measures
 FROM dbo.HES_Planning
+
+UNION ALL
+SELECT
+    'HES_Other',
+    COUNT(*),
+    SUM(CASE WHEN Measure_Value = '*' THEN 1 ELSE 0 END),
+    ROUND(SUM(CASE WHEN Measure_Value = '*' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2),
+    SUM(CASE WHEN Measure_Value IS NULL OR LTRIM(RTRIM(Measure_Value)) = '' THEN 1 ELSE 0 END),
+    SUM(CASE WHEN Measure_Value <> '*' AND TRY_CAST(Measure_Value AS DECIMAL(18,4)) IS NULL
+             THEN 1 ELSE 0 END),
+    COUNT(DISTINCT Measure)
+FROM dbo.HES_Other
 
 UNION ALL
 SELECT
@@ -2005,8 +1990,10 @@ SELECT
     COUNT(*),
     SUM(CASE WHEN [Measure Value] = '*' THEN 1 ELSE 0 END),
     ROUND(SUM(CASE WHEN [Measure Value] = '*' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2),
-    SUM(CASE WHEN [Measure Value] IS NULL THEN 1 ELSE 0 END),
-    0, COUNT(DISTINCT Measure)
+    SUM(CASE WHEN [Measure Value] IS NULL OR LTRIM(RTRIM([Measure Value])) = '' THEN 1 ELSE 0 END),
+    SUM(CASE WHEN [Measure Value] <> '*' AND TRY_CAST([Measure Value] AS DECIMAL(18,4)) IS NULL
+             THEN 1 ELSE 0 END),
+    COUNT(DISTINCT Measure)
 FROM dbo.HES_Procedures
 
 UNION ALL
@@ -2015,21 +2002,11 @@ SELECT
     COUNT(*),
     SUM(CASE WHEN [Value] = '*' THEN 1 ELSE 0 END),
     ROUND(SUM(CASE WHEN [Value] = '*' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2),
-    SUM(CASE WHEN [Value] IS NULL THEN 1 ELSE 0 END),
-    0, COUNT(DISTINCT Attribute)
+    SUM(CASE WHEN [Value] IS NULL OR LTRIM(RTRIM([Value])) = '' THEN 1 ELSE 0 END),
+    SUM(CASE WHEN [Value] <> '*' AND TRY_CAST([Value] AS DECIMAL(18,4)) IS NULL
+             THEN 1 ELSE 0 END),
+    COUNT(DISTINCT Attribute)
 FROM dbo.HES_Diagnoses
-
-UNION ALL
-SELECT
-    'HES_Other', COUNT(*), 0, 0.0,
-    SUM(CASE WHEN Measure_Value IS NULL THEN 1 ELSE 0 END),
-    COUNT(DISTINCT Category), COUNT(DISTINCT Measure)
-FROM dbo.HES_Other
-
-UNION ALL
-SELECT
-    'HES_Provider', COUNT(*), 0, 15.0, 0, 1, 50
-FROM dbo.HES_Provider
 
 ORDER BY Total_Rows DESC;
 ```
@@ -2042,26 +2019,27 @@ ORDER BY Total_Rows DESC;
 /* ============================================================================
    BLOCK 30 — EXECUTIVE SUMMARY STORED PROCEDURE
    ============================================================================
-   Purpose  : A single stored procedure returning all headline board KPIs in
-              one execution. Designed for SSRS integration, scheduled reporting,
-              Power BI dataflow refresh, or API-based dashboard calls.
+   Purpose  : One stored procedure that returns the headline KPIs, for SSRS,
+              scheduled reports or an API.
 
    Usage    : EXEC HES.usp_ExecutiveSummary @Period = 2425;
 
    Returns  : Four result sets:
-              (1) Core Activity KPIs
-              (2) Emergency & Waiting Time KPIs
-              (3) Backlog KPIs
-              (4) Equity KPIs (Deprivation + Ethnicity)
+              (1) Core activity
+              (2) Emergency and waits
+              (3) Long waits
+              (4) Equity (deprivation and ethnicity). The HES_Other file has
+                  no REPORTING_PERIOD column, so result set 4 always reflects
+                  the year that is loaded.
    ============================================================================ */
 
 CREATE OR ALTER PROCEDURE HES.usp_ExecutiveSummary
-    @Period INT = 2425      -- Default: FY 2024/25
+    @Period INT = 2425      -- default: FY 2024/25
 AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- Result Set 1: Core Activity
+    -- Result set 1: core activity
     SELECT
         'Core Activity'                                                   AS Category,
         SUM(CASE WHEN MEASURE = 'FCE_SUM'      THEN MEASURE_VALUE_NUM ELSE 0 END) AS Total_FCEs,
@@ -2076,7 +2054,7 @@ BEGIN
     FROM HES.vw_Planning
     WHERE IS_ENGLAND = 1 AND REPORTING_PERIOD = @Period;
 
-    -- Result Set 2: Emergency & Waiting Times
+    -- Result set 2: emergency and waits
     SELECT
         'Emergency & Wait'                                                AS Category,
         SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END)
@@ -2084,63 +2062,58 @@ BEGIN
         ROUND(SUM(CASE WHEN MEASURE = 'FAE_EMERGENCY_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END) * 100.0 /
               NULLIF(SUM(CASE WHEN MEASURE = 'FAE_SUM' THEN MEASURE_VALUE_NUM ELSE 0 END), 0), 1)
             AS Emergency_Rate_Pct,
-        MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Mean'   THEN MEASURE_VALUE_NUM END) AS Mean_Wait_Days,
-        MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Median' THEN MEASURE_VALUE_NUM END) AS Median_Wait_Days,
-        MAX(CASE WHEN MEASURE = 'SPELDUR_CALC_Mean'   THEN MEASURE_VALUE_NUM END) AS Mean_LOS_Days
+        ROUND(MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Mean' THEN MEASURE_VALUE_NUM END), 1) AS Mean_Wait_Days,
+        MAX(CASE WHEN MEASURE = 'ELECDUR_CALC_Median'     THEN MEASURE_VALUE_NUM END)     AS Median_Wait_Days,
+        ROUND(MAX(CASE WHEN MEASURE = 'SPELDUR_CALC_Mean' THEN MEASURE_VALUE_NUM END), 2) AS Mean_LOS_Days
     FROM HES.vw_Planning
     WHERE IS_ENGLAND = 1 AND REPORTING_PERIOD = @Period;
 
-    -- Result Set 3: Backlog
+    -- Result set 3: long waits
     SELECT
-        'Backlog'                                                         AS Category,
-        SUM(CASE WHEN MEASURE = 'MONTHS18_ABOVE_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END) AS Wait_18m_Plus,
-        SUM(CASE WHEN MEASURE = 'MONTHS12_18_Sum'    THEN MEASURE_VALUE_NUM ELSE 0 END) AS Wait_12_to_18m,
+        'Long Waits'                                                      AS Category,
+        SUM(CASE WHEN MEASURE = 'MONTHS18_ABOVE_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END) AS Waited_18m_Plus,
+        SUM(CASE WHEN MEASURE = 'MONTHS12_18_Sum'    THEN MEASURE_VALUE_NUM ELSE 0 END) AS Waited_12_to_18m,
         SUM(CASE WHEN MEASURE IN ('MONTHS6_9_Sum','MONTHS9_12_Sum',
-                                   'MONTHS12_18_Sum','MONTHS18_ABOVE_Sum')
-                 THEN MEASURE_VALUE_NUM ELSE 0 END)                       AS Backlog_6m_Plus,
+                                  'MONTHS12_18_Sum','MONTHS18_ABOVE_Sum')
+                 THEN MEASURE_VALUE_NUM ELSE 0 END)                       AS Long_Waits_6m_Plus,
         ROUND(SUM(CASE WHEN MEASURE = 'MONTHS18_ABOVE_Sum' THEN MEASURE_VALUE_NUM ELSE 0 END) * 100.0 /
               NULLIF(SUM(CASE WHEN MEASURE IN ('MONTHS6_9_Sum','MONTHS9_12_Sum',
                                                'MONTHS12_18_Sum','MONTHS18_ABOVE_Sum')
-                              THEN MEASURE_VALUE_NUM ELSE 0 END), 0), 1)  AS Pct_18m_Of_Backlog
+                              THEN MEASURE_VALUE_NUM ELSE 0 END), 0), 1)  AS Pct_18m_Of_6m_Plus
     FROM HES.vw_Planning
     WHERE IS_ENGLAND = 1 AND REPORTING_PERIOD = @Period;
 
-    -- Result Set 4: Equity
+    -- Result set 4: equity. Each ratio filters its own category, so the
+    -- IMD and ethnicity rows are never added together.
     SELECT
         'Health Equity'                                                   AS Category,
         ROUND(
-            SUM(CASE WHEN Code = 'Most deprived 10%'  AND Measure = 'FAE_EMERGENCY_Sum'
-                     THEN Measure_Value ELSE 0 END) * 1.0 /
-            NULLIF(SUM(CASE WHEN Code = 'Least deprived 10%' AND Measure = 'FAE_EMERGENCY_Sum'
-                            THEN Measure_Value ELSE 0 END), 0), 2)        AS Deprivation_Emergency_Ratio,
-        ROUND(SUM(CASE WHEN Code IN ('Not stated','Not known') AND Measure = 'FCE_SUM'
-                       THEN Measure_Value ELSE 0 END) * 100.0 /
-              NULLIF(SUM(CASE WHEN Measure = 'FCE_SUM' THEN Measure_Value ELSE 0 END), 0), 1)
-            AS Ethnicity_Missing_Rate_Pct
+            SUM(CASE WHEN Category = 'IMD_Decile' AND Code = 'Most deprived 10%'
+                      AND Measure = 'FAE_EMERGENCY_Sum' THEN Measure_Value_Num ELSE 0 END) * 1.0 /
+            NULLIF(SUM(CASE WHEN Category = 'IMD_Decile' AND Code = 'Least deprived 10%'
+                             AND Measure = 'FAE_EMERGENCY_Sum' THEN Measure_Value_Num ELSE 0 END), 0), 2)
+            AS Deprivation_Emergency_Ratio,   -- 1.60
+        ROUND(
+            SUM(CASE WHEN Category = 'ETHNICITY' AND Code IN ('Not stated','Not known')
+                      AND Measure = 'FCE_SUM' THEN Measure_Value_Num ELSE 0 END) * 100.0 /
+            NULLIF(SUM(CASE WHEN Category = 'ETHNICITY' AND Measure = 'FCE_SUM'
+                            THEN Measure_Value_Num ELSE 0 END), 0), 1)
+            AS Ethnicity_Not_Stated_Rate_Pct  -- 13.0
     FROM HES.vw_Other
     WHERE Category IN ('IMD_Decile','ETHNICITY');
 
 END;
 GO
 
--- ─── USAGE ───────────────────────────────────────────────────────────────────
 -- Run all board KPIs:
 --   EXEC HES.usp_ExecutiveSummary @Period = 2425;
 --
--- Import a HES CSV file:
---   BULK INSERT dbo.HES_Planning
---   FROM 'C:\HES\hosp-epis-stat-admi-pla-2024-25.csv'
---   WITH (FORMAT = 'CSV', FIRSTROW = 2, FIELDTERMINATOR = ',', ROWTERMINATOR = '\n',
---         TABLOCK, CODEPAGE = '1252');
---
 -- NHS data source:
---   https://digital.nhs.uk/data-and-information/publications/statistical/
---   hospital-admitted-patient-care-activity
--- ─────────────────────────────────────────────────────────────────────────────
+--   https://digital.nhs.uk/data-and-information/publications/statistical/hospital-admitted-patient-care-activity
 ```
 
 ---
 
-*NHS HES T-SQL Analytics Reference · 30 blocks across 16 sections · FY 2024/25 · England*
+*NHS HES T-SQL Analytics Reference · 30 blocks · FY 2024/25 · England*
 *Data: https://digital.nhs.uk/data-and-information/publications/statistical/hospital-admitted-patient-care-activity*
 *Licence: Open Government Licence v3.0*

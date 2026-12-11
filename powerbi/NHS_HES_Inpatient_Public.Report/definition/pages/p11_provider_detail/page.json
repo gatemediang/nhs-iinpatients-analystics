@@ -5,6 +5,7 @@
   "displayOption": "FitToPage",
   "height": 720,
   "width": 1280,
+  "visibility": "HiddenInViewMode",
   "filterConfig": {
     "filters": [
       {
@@ -20,7 +21,8 @@
           }
         },
         "type": "Categorical",
-        "howCreated": "Drillthrough"
+        "howCreated": "Drillthrough",
+        "isHiddenInViewMode": false
       }
     ]
   },
@@ -43,6 +45,5 @@
         }
       }
     ]
-  },
-  "visibility": "HiddenInViewMode"
+  }
 }

@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p01_exec_v11",
   "position": {
     "x": 432,
     "y": 180,
     "z": 1100,
-    "height": 250,
     "width": 410,
+    "height": 250,
     "tabOrder": 1100
   },
   "visual": {
@@ -27,8 +27,7 @@
                 }
               },
               "queryRef": "dim_organisation.region_name",
-              "nativeQueryRef": "region_name",
-              "active": true
+              "nativeQueryRef": "region_name"
             }
           ]
         },
@@ -66,7 +65,8 @@
             },
             "direction": "Descending"
           }
-        ]
+        ],
+        "isDefaultSort": false
       }
     },
     "objects": {

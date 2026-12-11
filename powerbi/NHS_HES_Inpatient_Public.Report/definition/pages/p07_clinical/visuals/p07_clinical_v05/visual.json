@@ -111,6 +111,19 @@
             }
           }
         }
+      ],
+      "general": [
+        {
+          "properties": {
+            "altText": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Card showing FCEs with no procedure (medical admissions)'"
+                }
+              }
+            }
+          }
+        }
       ]
     }
   }

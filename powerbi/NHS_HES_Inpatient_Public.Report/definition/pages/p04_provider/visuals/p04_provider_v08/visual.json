@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p04_provider_v08",
   "position": {
     "x": 272,
     "y": 72,
     "z": 800,
-    "height": 400,
     "width": 600,
+    "height": 400,
     "tabOrder": 800
   },
   "visual": {
@@ -27,26 +27,7 @@
                 }
               },
               "queryRef": "dim_organisation.org_label",
-              "nativeQueryRef": "org_label",
-              "active": true
-            }
-          ]
-        },
-        "Size": {
-          "projections": [
-            {
-              "field": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "_Measures"
-                    }
-                  },
-                  "Property": "Waited 18 Months Plus"
-                }
-              },
-              "queryRef": "_Measures.Waited 18 Months Plus",
-              "nativeQueryRef": "Waited 18 Months Plus"
+              "nativeQueryRef": "org_label"
             }
           ]
         },
@@ -64,8 +45,7 @@
                 }
               },
               "queryRef": "_Measures.Waiting List Admissions",
-              "nativeQueryRef": "Waiting List Admissions",
-              "active": true
+              "nativeQueryRef": "Waiting List Admissions"
             }
           ]
         },
@@ -84,6 +64,24 @@
               },
               "queryRef": "_Measures.Mean Elective Wait (Days)",
               "nativeQueryRef": "Mean Elective Wait (Days)"
+            }
+          ]
+        },
+        "Size": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "_Measures"
+                    }
+                  },
+                  "Property": "Waited 18 Months Plus"
+                }
+              },
+              "queryRef": "_Measures.Waited 18 Months Plus",
+              "nativeQueryRef": "Waited 18 Months Plus"
             }
           ]
         }

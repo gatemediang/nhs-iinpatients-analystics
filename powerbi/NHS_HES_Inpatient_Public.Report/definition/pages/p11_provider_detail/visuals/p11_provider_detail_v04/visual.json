@@ -110,6 +110,19 @@
             }
           }
         }
+      ],
+      "general": [
+        {
+          "properties": {
+            "altText": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Card showing Emergency Rate %'"
+                }
+              }
+            }
+          }
+        }
       ]
     }
   }

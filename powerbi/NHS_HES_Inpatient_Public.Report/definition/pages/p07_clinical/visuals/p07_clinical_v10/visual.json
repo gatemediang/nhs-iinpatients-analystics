@@ -1,37 +1,18 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p07_clinical_v10",
   "position": {
     "x": 592,
     "y": 428,
     "z": 1000,
-    "height": 254,
     "width": 672,
+    "height": 254,
     "tabOrder": 1000
   },
   "visual": {
     "visualType": "pivotTable",
     "query": {
       "queryState": {
-        "Columns": {
-          "projections": [
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "dim_age_band"
-                    }
-                  },
-                  "Property": "life_stage"
-                }
-              },
-              "queryRef": "dim_age_band.life_stage",
-              "nativeQueryRef": "life_stage",
-              "active": true
-            }
-          ]
-        },
         "Rows": {
           "projections": [
             {
@@ -46,8 +27,25 @@
                 }
               },
               "queryRef": "dim_specialty.specialty",
-              "nativeQueryRef": "specialty",
-              "active": true
+              "nativeQueryRef": "specialty"
+            }
+          ]
+        },
+        "Columns": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "dim_age_band"
+                    }
+                  },
+                  "Property": "life_stage"
+                }
+              },
+              "queryRef": "dim_age_band.life_stage",
+              "nativeQueryRef": "life_stage"
             }
           ]
         },

@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
   "name": "p02_regional_v04",
   "position": {
     "x": 272,
     "y": 72,
     "z": 400,
-    "height": 300,
     "width": 560,
+    "height": 300,
     "tabOrder": 400
   },
   "visual": {
@@ -27,8 +27,7 @@
                 }
               },
               "queryRef": "dim_organisation.region_name",
-              "nativeQueryRef": "region_name",
-              "active": true
+              "nativeQueryRef": "region_name"
             }
           ]
         },

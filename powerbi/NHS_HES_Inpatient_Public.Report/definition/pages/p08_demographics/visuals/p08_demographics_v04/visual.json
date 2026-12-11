@@ -111,6 +111,19 @@
             }
           }
         }
+      ],
+      "general": [
+        {
+          "properties": {
+            "altText": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Card showing Aged 75+ share of FCEs'"
+                }
+              }
+            }
+          }
+        }
       ]
     }
   }
