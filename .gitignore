@@ -1,2 +1,4 @@
 **/.pbi/localSettings.json
 **/.pbi/cache.abf
+# private: keep implementation guide local only
+docs/3_NHS_HES_Technical_Implementation_Guide.pdf
